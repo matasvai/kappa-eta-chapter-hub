@@ -62,7 +62,7 @@ function documentHTML(markup, route) {
   doc.querySelectorAll("a[href]").forEach(link => {
     const href = link.getAttribute("href");
     if (!/^(?:\/[^/]|\/(?:$)|[?#])/.test(href)) {
-      link.target = "_top";
+      if (link.target !== "_blank") link.target = "_top";
       return;
     }
     const target = routeURL(href, route.href);

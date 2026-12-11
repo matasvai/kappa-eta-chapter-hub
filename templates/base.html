@@ -2,7 +2,7 @@
 {% set scholarship_url='/demo/index.html?account=' ~ {"maya":"test1","sam":"test2","jordan":"jordan","alex":"member","riley":"riley","taylor":"chair","casey":"vp","lee":"lee"}[g.person] ~ '#overview' %}
 {% if g.person=='casey' %}{% set scholarship_url='/progress' %}{% endif %}
 {% set name,role=people[g.person] %}
-{% set title={'week':'This week','calendar':'Chapter calendar','attendance':'My attendance','meeting':e.title if e is defined and e else '', 'service':'Service hours','excuses':'Excuses','handoffs':'Term handoffs','minutes':'Meeting minutes','dues':'Dues ledger','votes':'Chapter votes','progress':'Member progress','directory':'Directory','board':'Chapter board','resources':'Resources','officers':'Officer desk'}.get(page,'Chapter Hub') %}
+{% set title={'week':'This week','calendar':'Chapter calendar','attendance':'My attendance','meeting':e.title if e is defined and e else '', 'service':'Service hours','excuses':'Excuses','handoffs':'Term handoffs','minutes':'Meeting minutes','dues':'Chapter dues','votes':'Chapter votes','progress':'Member progress','directory':'Directory','board':'Chapter board','resources':'Resources','officers':'Officer desk'}.get(page,'Chapter Hub') %}
 <!doctype html><html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#101725"><link rel="icon" href="/static/chapter-icon-192.png"><link rel="apple-touch-icon" href="/static/chapter-icon-192.png"><link rel="manifest" href="/static/manifest.webmanifest"><title>{% block title %}{{title}}{% endblock %} · Chapter Hub</title><link rel="stylesheet" href="/static/hub.css"></head>
 <body><a class="skip" href="#main">Skip to content</a>
@@ -14,12 +14,12 @@
 {% set handoff_nav=[('handoffs','/handoffs','Term handoffs','users')] if role!='Member' or has_handoffs else [] %}
 {% set navgroups=[
  ('Workspace',[('week','/','This week','layout-dashboard'),('calendar','/calendar','Calendar','calendar-days'),('board','/board','Chapter board','bookmark'),('votes','/votes','Voting','circle-check')] + officer_nav + handoff_nav),
- ('Member tools',[('attendance','/attendance','My attendance','calendar-check'),('excuses','/excuses','Excuses','clipboard-list'),('service','/service','Service hours','clock'),('dues','/dues','Dues ledger','clipboard-list'),('scholarship',scholarship_url,'Scholarship','graduation-cap')]),
+ ('Member tools',[('attendance','/attendance','My attendance','calendar-check'),('excuses','/excuses','Excuses','clipboard-list'),('service','/service','Service hours','clock'),('dues',config.ATO_PORTAL_URL,'View dues','clipboard-list'),('scholarship',scholarship_url,'Scholarship','graduation-cap')]),
  ('Chapter',[('minutes','/minutes','Meeting minutes','clipboard-list'),('directory','/directory','Directory','users'),('resources','/resources','Resources','bookmark')])
 ] %}
 {% for group,items in navgroups %}<div class="rail-label">{{group}}</div>
 {% for key,url,label,glyph in items %}
-<a class="{{'active' if page==key or (page=='meeting' and key=='calendar')}}" {% if page==key %}aria-current="page"{% endif %} href="{{url}}">{{icon(glyph)}}<span>{{label}}</span>{% if key=='scholarship' %}{{icon('arrow-up-right')}}{% endif %}</a>
+<a class="{{'active' if page==key or (page=='meeting' and key=='calendar')}}" {% if page==key %}aria-current="page"{% endif %} href="{{url}}" {% if key=='dues' %}target="_blank" rel="noopener noreferrer" aria-label="View dues in ATO Portal (opens in a new tab)"{% endif %}>{{icon(glyph)}}<span>{{label}}</span>{% if key in ('scholarship','dues') %}{{icon('arrow-up-right')}}{% endif %}</a>
 {% endfor %}{% endfor %}
 
 </nav>

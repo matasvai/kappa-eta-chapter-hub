@@ -432,7 +432,7 @@ def record(event, action):
     return redirect(url_for("meeting", event=event))
 
 
-register_dues(app, db, people)
+register_dues(app, people)
 register_board(app, db, people)
 register_requests(app, db, people)
 register_officers(app, db, people)

@@ -2,7 +2,7 @@
 
 **[Open the interactive chapter demo](https://matasvai.github.io/kappa-eta-chapter-hub/)**
 
-Try a chapter vote, send the decision to an officer, and follow it through a handoff. The account menu lets you play each role. The demo also includes attendance, service hours, minutes, dues, and the Scholarship workspace.
+Try a chapter vote, send the decision to an officer, and follow it through a handoff. The account menu lets you play each role. The demo also includes attendance, service hours, minutes, a link to the ATO dues portal, and the Scholarship workspace.
 
 GitHub Pages runs the demo in your browser with fictional records. Your changes are private to that browser. Share the link to give someone their own copy of the walkthrough.
 
@@ -25,7 +25,7 @@ Chapter records persist in `.demo-data/chapter.sqlite`. Set `HUB_DATA` to a diff
 
 After starting a fresh instance, run `.venv/bin/python seed_demo.py` once to add the winter pantry example. Re-running it preserves existing entries.
 
-Run `.venv/bin/python tests/test_chapter.py` to check the ledger, event cancellation, reminders, and member routes using a temporary database. Browser evidence is in `evidence/redesign/`.
+Run `.venv/bin/python tests/test_chapter.py` to check the dues link, event cancellation, reminders, and member routes using a temporary database. Browser evidence is in `evidence/redesign/`.
 
 ## GitHub Pages
 

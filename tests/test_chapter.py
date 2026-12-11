@@ -5,7 +5,6 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 store = tempfile.TemporaryDirectory()
@@ -25,52 +24,13 @@ class ChapterTest(unittest.TestCase):
     def post(self, path, **fields):
         return self.client.post(path, data={"csrf": "test-token", **fields})
 
-    def test_dues_payment_and_reversal(self):
-        def record(kind, description, **fields):
-            return self.post(
-                "/dues", person="alex", kind=kind, memo=description, **fields
-            )
-
-        key = str(uuid4())
-        self.assertEqual(
-            record("Charge", "Semester dues", amount="20", submission=key).status_code,
-            403,
-        )
+    def test_dues_opens_official_member_portal(self):
+        portal = b"https://portal.ato.org/"
+        for page in ("/", "/dues"):
+            self.assertIn(portal, self.client.get(page).data)
         self.as_person("lee")
-        for _ in range(2):
-            self.assertEqual(
-                record(
-                    "Charge", "Semester dues", amount="20", submission=key
-                ).status_code,
-                302,
-            )
-        self.assertEqual(
-            record(
-                "Payment", "Receipt 07", amount="4.50", submission=str(uuid4())
-            ).status_code,
-            302,
-        )
-        self.assertIn(b"$15.50 due", self.client.get("/dues?member=alex").data)
-        with app.app_context():
-            payment = (
-                db()
-                .execute("SELECT id FROM dues_entries WHERE kind='Payment'")
-                .fetchone()[0]
-            )
-        for _ in range(2):
-            self.assertEqual(
-                record(
-                    "Correction",
-                    "Receipt recorded twice",
-                    reverses=str(payment),
-                    submission=str(uuid4()),
-                ).status_code,
-                302,
-            )
-        self.as_person("alex")
-        self.assertIn(b"$20.00 due", self.client.get("/dues").data)
-        self.as_person("sam")
-        self.assertNotIn(b"Receipt 07", self.client.get("/dues?member=alex").data)
+        self.assertIn(portal, self.client.get("/officers").data)
+        self.assertEqual(self.post("/dues").status_code, 405)
 
     def test_cancel_and_reminder(self):
         self.as_person("jordan")
