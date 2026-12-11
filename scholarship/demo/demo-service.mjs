@@ -21,7 +21,11 @@ import {
 import { canvasAssignments, sampleAssignments } from "./demo-canvas.mjs";
 import { faqView, validateFaqChange, applyFaqChange } from "../faq-data.mjs";
 // Session storage belongs to this tab and is cleared when its session ends.
-const storageKey = hub => hub ? "ato-chapter-hub-demo-data" : "ato-scholarship-demo-data";
+const projectPath = new URL("../", import.meta.url).pathname;
+const storageKey = hub => {
+  const key = hub ? "ato-chapter-hub-demo-data" : "ato-scholarship-demo-data";
+  return projectPath === "/" ? key : projectPath + key;
+};
 const hubMembers = members.filter(member => ["alex", "jordan", "chair"].includes(member.id));
 function newState(hub) {
   const state = seed();

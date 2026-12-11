@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101725">
+  <meta name="description" content="Explore the Kappa Eta Chapter Hub with fictional member and officer accounts.">
+  <title>Kappa Eta · Chapter Hub demo</title>
+  <link rel="icon" href="./static/chapter-icon-192.png">
+  <link rel="apple-touch-icon" href="./static/chapter-icon-192.png">
+  <link rel="manifest" href="./static/manifest.webmanifest">
+  <style>
+    @font-face {font-family: DM Sans;src:url(./static/fonts/dm-sans.ttf)}
+    * {box-sizing:border-box}
+    body {margin:0;background:#101725;color:#e8eef7;font:16px/1.5 "DM Sans",sans-serif}
+    [hidden] {display:none!important}
+    #frame-host {height:100vh;height:100dvh}
+    iframe {display:block;width:100%;height:100%;border:0;background:#101725}
+    #opening {max-width:800px;margin:clamp(30px,12vh,120px) auto;padding:0 20px}
+    #opening article {background:#1b283a;border:1px solid #35455c;padding:clamp(20px,5vw,42px)}
+    #opening img {width:46px;height:46px}
+    #opening h1 {font-size:clamp(32px,6vw,51px);line-height:1.05;margin:18px 0 10px;letter-spacing:-.04em}
+    #opening p {color:#b9c7da;margin:10px 0}
+    #opening .note {font-size:14px}
+    #opening button {font:inherit;font-weight:650;border:0;border-radius:0;background:#fdb144;color:#182230;padding:12px 20px;cursor:pointer}
+  </style>
+</head>
+<body>
+  <main id="opening"><article>
+    <img src="./static/chapter-icon-192.png" alt="" width="46" height="46">
+    <h1 id="heading">Opening Chapter Hub</h1>
+    <p id="status" role="status">Loading the chapter workspace…</p>
+    <p class="note">Explore with fictional accounts. Your changes stay in this browser.</p>
+    <button type="button" id="retry" hidden>Try again</button>
+    <noscript><p>Enable JavaScript to open the interactive demo.</p></noscript>
+  </article></main>
+  <div id="frame-host" hidden></div>
+  <script src="./client.js" type="module"></script>
+</body>
+</html>

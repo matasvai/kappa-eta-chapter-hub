@@ -1,4 +1,4 @@
-import { readProgress } from "/demo/demo-service.mjs";
+import { readProgress } from "../demo/demo-service.mjs";
 
 const filter = document.querySelector("#progress-filter");
 const sort = document.querySelector("#progress-sort");

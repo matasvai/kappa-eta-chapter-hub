@@ -1,6 +1,7 @@
 "use strict";
 (() => {
-  const key = "ato-scholarship-theme";
+  const projectPath = new URL(".", document.currentScript.src).pathname;
+  const key = (projectPath === "/" ? "" : projectPath) + "ato-scholarship-theme";
   let theme = "dark";
   try {
     if (localStorage.getItem(key) === "light") theme = "light";

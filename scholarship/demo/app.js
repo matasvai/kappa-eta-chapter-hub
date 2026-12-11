@@ -1,17 +1,21 @@
 "use strict";
 let demoService;
 const SITE_BASE = new URL(".", document.currentScript.src);
+const PROJECT_BASE = new URL("../", SITE_BASE);
+const IS_DEMO_PAGE = location.pathname.startsWith(SITE_BASE.pathname);
+const LOGIN_KEY = PROJECT_BASE.pathname === "/"
+  ? "ato-scholarship-demo-login" : PROJECT_BASE.pathname + "ato-scholarship-demo-login";
 const HUB_MODE = document.body.classList.contains("chapter-hub-shell");
 const PAGES_MODE =
   HUB_MODE ||
   location.hostname.endsWith(".github.io") ||
-  location.pathname.startsWith("/demo/") ||
+  IS_DEMO_PAGE ||
   new URL(location.href).searchParams.has("pages-demo");
 const requestedDemoAccount = new URL(location.href).searchParams.get("account");
 const selectedDemoAccount = requestedDemoAccount === "chair" ? "chair" : requestedDemoAccount === "member" ? "alex" : ["test1", "test2", "jordan", "riley", "lee"].includes(requestedDemoAccount) ? requestedDemoAccount : null;
 if (!HUB_MODE && selectedDemoAccount)
-  sessionStorage.setItem("ato-scholarship-demo-login", selectedDemoAccount);
-const demoLogin = HUB_MODE ? null : selectedDemoAccount || sessionStorage.getItem("ato-scholarship-demo-login") || "alex";
+  sessionStorage.setItem(LOGIN_KEY, selectedDemoAccount);
+const demoLogin = HUB_MODE ? null : selectedDemoAccount || sessionStorage.getItem(LOGIN_KEY) || "alex";
 const $ = (s) => document.querySelector(s),
   esc = (s) =>
     String(s ?? "").replace(
@@ -220,7 +224,7 @@ async function loadLeaderboard(container) {
   const isCurrent = () => user === account && route() === 'leaderboard' && container.isConnected;
   container.innerHTML = loading('Loading chapter points…', true);
   try {
-    const { mountLeaderboard } = await import('/leaderboard-ui.mjs');
+    const { mountLeaderboard } = await import(new URL("../leaderboard-ui.mjs", SITE_BASE));
     if (isCurrent()) await mountLeaderboard(container, { api, esc, loading, isCurrent });
   } catch (error) {
     if (isCurrent()) container.innerHTML = `<p class="error">${esc(error.message)}</p><button class="button ghost" type="button">Try again</button>`;
@@ -231,7 +235,7 @@ async function loadLeaderHonor(container) {
   const account = user;
   const isCurrent = () => user === account && account.role === 'member' && route() === 'overview' && container.isConnected;
   try {
-    const { mountLeaderHonor } = await import('/leaderboard-ui.mjs');
+    const { mountLeaderHonor } = await import(new URL("../leaderboard-ui.mjs", SITE_BASE));
     if (isCurrent()) await mountLeaderHonor(container, { api, esc, isCurrent });
   } catch { /* The overview remains usable if optional recognition is unavailable. */ }
 }
@@ -302,7 +306,7 @@ async function openPointAdjustments(memberId) {
   const current = () => container.isConnected && modal.open && user?.id === owner;
   container.innerHTML = loading("Loading point history…");
   try {
-    const { mountPointAdjustments } = await import("/point-adjustment-ui.mjs");
+    const { mountPointAdjustments } = await import(new URL("../point-adjustment-ui.mjs", SITE_BASE));
     if (!current()) return;
     await mountPointAdjustments(container, { api, esc, loading, memberId,
       canEdit: user.role === "chair", isCurrent: current,
@@ -316,7 +320,7 @@ async function openCheckpointQuotas() {
   const container = $("#checkpoint-editor");
   const current = () => container.isConnected && modal.open && user?.id === owner;
   try {
-    const { mountCheckpointEditor } = await import("/checkpoint-ui.mjs");
+    const { mountCheckpointEditor } = await import(new URL("../checkpoint-ui.mjs", SITE_BASE));
     if (!current()) return;
     await mountCheckpointEditor(container, { api, esc, loading, isCurrent: current,
       onSaved: async () => {
@@ -337,7 +341,7 @@ async function openPointCategories() {
   const current = () => container.isConnected && modal.open && user?.id === owner;
   container.innerHTML = loading("Loading point categories…");
   try {
-    const { mountCategoryManager } = await import("/category-ui.mjs");
+    const { mountCategoryManager } = await import(new URL("../category-ui.mjs", SITE_BASE));
     if (!current()) return;
     await mountCategoryManager(container, { api, esc, loading, isCurrent: current,
       onSaved: async () => {
@@ -367,7 +371,7 @@ async function syllabusReviewPage() {
   const container = main.querySelector(".syllabus-shell");
   const isCurrent = () => user?.id === owner && route() === "syllabi" && container.isConnected;
   try {
-    const { mountSyllabusQueue } = await import("/syllabus-ui.mjs");
+    const { mountSyllabusQueue } = await import(new URL("../syllabus-ui.mjs", SITE_BASE));
     if (isCurrent()) await mountSyllabusQueue(container, { api, esc, loading, isCurrent });
   } catch (error) { if (isCurrent()) container.innerHTML = `<p class="error">${esc(error.message)}</p>`; }
 }
@@ -375,7 +379,7 @@ async function loadSubmissionSyllabus(container, submission) {
   const owner = user.id;
   const isCurrent = () => user?.id === owner && modal.open && container.isConnected;
   try {
-    const { mountSubmissionSyllabus } = await import("/syllabus-ui.mjs");
+    const { mountSubmissionSyllabus } = await import(new URL("../syllabus-ui.mjs", SITE_BASE));
     if (isCurrent()) mountSubmissionSyllabus(container, submission.syllabus, { api, esc, loading, isCurrent });
   } catch (error) { if (isCurrent()) container.innerHTML = `<p class="error">${esc(error.message)}</p>`; }
 }
@@ -393,7 +397,7 @@ async function openCalendar() {
   dialog.showModal();
   const container = dialog.querySelector(".member-calendar-shell");
   try {
-    const { mountMemberCalendar } = await import("/member-calendar.mjs");
+    const { mountMemberCalendar } = await import(new URL("../member-calendar.mjs", SITE_BASE));
     if (!dialog.open || user?.id !== owner) return;
     mountMemberCalendar(container, { user, rules, points, submissions, esc, openSubmission: detail, fullscreen: false });
   } catch (error) { if (dialog.open) container.innerHTML = `<p class="error">${esc(error.message)}</p>`; }
@@ -417,7 +421,7 @@ async function loadProfilePicture(container) {
   const owner = user.id;
   const isCurrent = () => user?.id === owner && container.isConnected;
   try {
-    const { mountPicture } = await import("/picture-ui.mjs");
+    const { mountPicture } = await import(new URL("../picture-ui.mjs", SITE_BASE));
     if (isCurrent()) await mountPicture(container, { api, esc, loading, isCurrent, name: user.name, onSaved: () => paintHeaderPicture(true), sandbox: true });
   } catch (error) { if (isCurrent()) container.innerHTML = `<p class="error">${esc(error.message)}</p>`; }
 }
@@ -432,7 +436,7 @@ async function profilePage() {
   const container = main.querySelector(".profile-shell");
   loadProfilePicture(main.querySelector(".picture-shell"));
   try {
-    const { mountProfile } = await import("/profile-ui.mjs");
+    const { mountProfile } = await import(new URL("../profile-ui.mjs", SITE_BASE));
     if (user?.id !== owner || route() !== "profile" || !container.isConnected) return;
     await mountProfile(container, { api, esc, loading, sandbox: true,
       isCurrent: () => user?.id === owner && route() === "profile" && container.isConnected });
@@ -447,7 +451,7 @@ async function loadCoursePicker() {
   indicator.innerHTML = loading("Loading classes…", true);
   input.after(indicator);
   try {
-    const [profile, { mountCoursePicker }] = await Promise.all([api("/api/classes"), import("/profile-ui.mjs")]);
+    const [profile, { mountCoursePicker }] = await Promise.all([api("/api/classes"), import(new URL("../profile-ui.mjs", SITE_BASE))]);
     if (input.isConnected && user?.id === owner) { mountCoursePicker(input, profile.classes, esc); updateSubmissionPrompts(activity($("#activity").value)); }
   } catch {
     if (input.isConnected) indicator.innerHTML = '<small>Classes unavailable. Reopen this form to retry; assignments require an approved syllabus.</small>';
@@ -825,7 +829,7 @@ async function evidence(id) {
     );
     if (!current()) return;
     if (e.previewUrl || e.downloadUrl) {
-      const { mountFilePreview } = await import("/file-preview-ui.mjs");
+      const { mountFilePreview } = await import(new URL("../file-preview-ui.mjs", SITE_BASE));
       if (!current()) return;
       mountFilePreview(destination, e, { loading, isCurrent: current, label: "Supporting evidence" });
     } else {
@@ -948,9 +952,9 @@ async function handleAction(e) {
   }
 }
 function leaveDemo(replaceHistory) {
-  sessionStorage.removeItem("ato-scholarship-demo-login");
-  if (replaceHistory) location.replace("/");
-  else location.assign("/");
+  sessionStorage.removeItem(LOGIN_KEY);
+  if (replaceHistory) location.replace(PROJECT_BASE);
+  else location.assign(PROJECT_BASE);
 }
 $(".skip-to-main")?.addEventListener("click", event => {
   event.preventDefault();
@@ -960,7 +964,7 @@ $(".skip-to-main")?.addEventListener("click", event => {
 document.addEventListener("click", handleAction);
 document.addEventListener("keydown", (event) => {
   if (
-    !location.pathname.startsWith("/demo/") ||
+    !IS_DEMO_PAGE ||
     event.key !== "Backspace" ||
     event.defaultPrevented ||
     event.isComposing ||
@@ -972,7 +976,7 @@ document.addEventListener("keydown", (event) => {
   leaveDemo(true);
 });
 person.addEventListener("change", () => {
-  if (HUB_MODE || !location.pathname.startsWith("/demo/")) switchUser(person.value);
+  if (HUB_MODE || !IS_DEMO_PAGE) switchUser(person.value);
 });
 window.addEventListener("hashchange", () => {
   if (HUB_MODE && user) window.atoHubNavigation.changeView(main, render);
@@ -995,7 +999,7 @@ async function init() {
     workspace.setAttribute('aria-busy', 'false');
   };
   try {
-    const fixedAccount = !HUB_MODE && location.pathname.startsWith("/demo/");
+    const fixedAccount = !HUB_MODE && IS_DEMO_PAGE;
     const requested = fixedAccount
       ? demoLogin
       : new URL(location.href).searchParams.get("view");
@@ -1022,7 +1026,7 @@ async function init() {
       document.querySelector(".sidebar-bottom p").textContent = "Sign out to try the other demo account.";
     }
     const [nextRules, categoryData, categoryUI] = await Promise.all([
-      api("/api/rules"), import("/category-data.mjs"), import("/category-ui.mjs"),
+      api("/api/rules"), import(new URL("../category-data.mjs", SITE_BASE)), import(new URL("../category-ui.mjs", SITE_BASE)),
     ]);
     scoreCategory = categoryData.scoreCategory;
     categoryHint = categoryUI.categoryHint;
@@ -1142,7 +1146,7 @@ async function startApp() {
   if (PAGES_MODE) {
     try {
       demoService = (await import(new URL("demo-service.mjs", SITE_BASE))).handle;
-      if (!HUB_MODE) {
+      if (!HUB_MODE && PROJECT_BASE.pathname === "/") {
         // Retire the old persistent sandbox without touching real chapter data.
         if ("serviceWorker" in navigator) {
           const registrations = await navigator.serviceWorker.getRegistrations();
