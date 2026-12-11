@@ -28,7 +28,8 @@ function address(route) {
 
 function currentAddress() {
   const visible = new URL(location.href);
-  const route = routeURL(visible.searchParams.get("route") || "/");
+  const path = visible.searchParams.get("route");
+  const route = routeURL(path && /^\/(?![\/\\])/.test(path) ? path : "/");
   route.hash = visible.hash;
   return route;
 }
@@ -73,6 +74,11 @@ function documentHTML(markup, route) {
       link.href = address(target).href;
     }
   });
+  // Register document-level handlers as soon as the frame starts parsing.
+  // A slow image or font must not let an early form submit reach Pages.
+  const attach = doc.createElement("script");
+  attach.textContent = "frameElement.attachNavigation(document)";
+  doc.head.prepend(attach);
   const demoLabel = doc.querySelector("footer .pilot");
   if (demoLabel) demoLabel.replaceChildren("Demo · Saved in this browser");
   return "<!doctype html>\n" + doc.documentElement.outerHTML;
@@ -93,8 +99,7 @@ function moveToAnchor(frame, hash) {
   }
 }
 
-function intercept(frame, route) {
-  const doc = frame.contentDocument;
+function intercept(frame, doc, route) {
   doc.addEventListener("click", event => {
     const link = event.target.closest?.("a[data-route]");
     if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -129,10 +134,10 @@ function intercept(frame, route) {
 function render(markup, route, mode) {
   const frame = document.createElement("iframe");
   frame.title = "Kappa Eta Chapter Hub";
+  frame.attachNavigation = doc => intercept(frame, doc, route);
   frame.srcdoc = documentHTML(markup, route);
   frame.addEventListener("load", () => {
     if (frame !== host.firstElementChild) return;
-    intercept(frame, route);
     document.title = frame.contentDocument.title || frame.title;
     moveToAnchor(frame, route.hash);
   }, {once:true});

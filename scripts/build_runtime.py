@@ -18,6 +18,16 @@ CORE = {
     "pyodide.asm.wasm": "e2f4ee75b325e35eb31bfb8c613d4dd5098f5502c156a97847686875b5025480",
     "python_stdlib.zip": "4298b6ee445cb724c3973437da47789752b9e6ff4e26619026b283ec801fc46b",
 }
+RUNTIME_LICENSES = {
+    "Pyodide-LICENSE.txt": (
+        "https://raw.githubusercontent.com/pyodide/pyodide/0.29.3/LICENSE",
+        "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+    ),
+    "CPython-LICENSE.txt": (
+        "https://raw.githubusercontent.com/python/cpython/v3.13.2/LICENSE",
+        "78b12c3a81360b357002334f0e70ea0e92eebf7a9b358805c03c48484945f3bb",
+    ),
+}
 WHEELS = {
     "flask": ("3.1.3", "f4bcbefc124291925f1a26446da31a5178f9483862233b23c0c96a20701f670c"),
     "waitress": ("3.0.2", "c56d67fd6e87c2ee598b76abdd4e96cfad1f24cacdea5078d382b1f9d7b5ed2e"),
@@ -63,6 +73,8 @@ def build(destination):
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(save, CORE.items()))
+        for name, (url, digest) in RUNTIME_LICENSES.items():
+            (runtime / name).write_bytes(download(url, digest))
         lock = json.loads((runtime / "pyodide-lock.json").read_bytes())["packages"]
         needed = {}
 

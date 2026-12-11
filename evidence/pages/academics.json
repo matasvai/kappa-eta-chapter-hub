@@ -1,0 +1,14 @@
+{
+  "environment": "Static HTTP site under /kappa-eta-chapter-hub/",
+  "browsers": [
+    "Desktop Chromium",
+    "iPhone 13 WebKit emulation"
+  ],
+  "passed": [
+    "The member, Scholarship Chair, and Social Service Officer links opened the expected academic persona.",
+    "The dynamically imported leaderboard rendered at each visit.",
+    "The Chapter Hub return link opened the project site root.",
+    "The VP progress module rendered member totals from the same tab and filtered them by member name.",
+    "No page errors or HTTP responses with status 400 or greater were observed during these checks."
+  ]
+}
