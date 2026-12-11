@@ -1193,3 +1193,7 @@ textarea {
 .login-choice:hover { background: var(--selected); }
 .login-choice small { display: block; color: var(--ts-muted-ink); margin-top: 4px; }
 .login-note { margin-top: 18px; }
+@media (max-width: 580px) {
+  .themes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .theme-option { overflow-wrap: anywhere; font-size: 14px; }
+}
