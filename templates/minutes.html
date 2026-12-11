@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token, status with context %}
+{% block title %}Meeting minutes{% endblock %}
+{% macro note_text(body) %}<div style="white-space: pre-wrap; overflow-wrap: anywhere">{{body}}</div>{% endmacro %}
+{% block content %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Chapter records</div><h1>Meeting minutes</h1></div></div>
+{% if error %}<p class="notice" role="alert">{{error}}</p>{% endif %}
+<div class="columns"><div class="stack">
+{% if selected %}
+<section class="panel">
+<div class="panelhead"><h2>{{selected.title}}</h2>{{icon('clipboard-list')}}</div>
+<div class="bodycopy"><p><a class="textlink" href="/meeting/{{selected.id}}">{{selected.starts|date('%b %-d, %Y · %-I:%M %p')}} ET · Meeting details {{icon('arrow-right')}}</a></p>
+{% if published %}<p>{{status('Published')}} <small>{{published.saved_at|date('%b %-d, %Y · %-I:%M %p')}} ET · {{people[published.author][0]}}</small></p>
+{{note_text(published.body)}}
+{% else %}<p>No minutes have been published for this meeting.</p>{% endif %}</div>
+</section>
+{% if secretary %}
+<section class="panel editor"><div class="panelhead"><h2>{{'Edit minutes' if latest else 'Record minutes'}}</h2>{% if latest %}{{status(latest.state,latest.state=='Draft')}}{% endif %}</div>
+<form method="post" action="{{url_for('save_minutes',event=selected.id)}}">{{token()}}
+<input type="hidden" name="revision" value="{{submitted_revision if submitted_revision is not none else (latest.revision if latest else 0)}}">
+<label>Meeting notes<textarea maxlength="6000" rows="10" name="body" required aria-describedby="minutes-visibility">{{edited_body if edited_body is not none else (latest.body if latest else '')}}</textarea></label>
+<small id="minutes-visibility">Only the Secretary sees drafts. Publishing makes these notes available to chapter members.</small>
+<div><button class="btn" name="state" value="Draft">Save draft</button> <button class="btn primary" name="state" value="Published">Publish minutes</button></div></form></section>
+{% endif %}
+{% if versions %}<section class="panel"><div class="panelhead"><h2>Version history</h2></div>
+{% for version in versions %}<details class="editor"><summary>{{version.state}} · {{version.saved_at|date('%b %-d, %Y · %-I:%M %p')}} ET {{icon('chevron-down')}}</summary><div class="bodycopy"><p>{{people[version.author][0]}}</p>{{note_text(version.body)}}</div></details>{% endfor %}
+</section>{% endif %}
+{% endif %}
+<section class="panel"><div class="panelhead"><h2>Minutes archive</h2></div>
+{% for meeting in archive %}
+<article class="bodycopy"><a class="textlink" href="{{url_for('minutes',event=meeting.id)}}">{{meeting.title}} {{icon('arrow-right')}}</a>
+<p>{{meeting.starts|date('%b %-d, %Y')}} · {{meeting.state}}</p></article>
+{% else %}<p class="bodycopy">No {{'minutes have been saved' if secretary else 'published minutes'}} yet.</p>{% endfor %}
+</section>
+</div>{% if secretary %}<div class="stack"><section class="panel editor"><div class="panelhead"><h2>Select a meeting</h2></div>
+{% if meetings %}<form method="get" action="{{url_for('minutes')}}"><label>Chapter meeting<select name="event" required>
+<option value="">Choose a meeting</option>{% for meeting in meetings %}<option value="{{meeting.id}}" {{'selected' if selected and selected.id==meeting.id}}>{{meeting.title}} · {{meeting.starts|date('%b %-d, %Y')}}</option>{% endfor %}</select></label>
+<button class="btn">Open meeting notes</button></form>
+{% else %}<p class="bodycopy">Publish a meeting to start its minutes.</p>{% endif %}
+</section></div>{% endif %}</div>{% endblock %}

@@ -1,0 +1,566 @@
+from calendar import Calendar
+from datetime import date
+import os
+import secrets
+import sqlite3
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from flask import (
+    send_from_directory,
+    Flask,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from waitress import serve
+
+from transitions import register_transitions
+from chapter_minutes import register_minutes
+from officers import register_officers
+from chapter_ballots import register_ballots
+from chapter_progress import register_progress
+from chapter_dues import register_dues
+from chapter_board import register_board
+from chapter_requests import register_requests
+
+ROOT = Path(__file__).resolve().parent
+DATA = Path(os.getenv("HUB_DATA", ROOT / ".demo-data"))
+DATA.mkdir(exist_ok=True)
+key = DATA / "session.key"
+if not key.exists():
+    key.write_bytes(secrets.token_bytes(32))
+    key.chmod(0o600)
+app = Flask(__name__)
+app.secret_key = key.read_bytes()
+app.config.update(MAX_CONTENT_LENGTH=16384, SESSION_COOKIE_SAMESITE="Lax")
+people = {
+    "alex": ("Alex Morgan", "Member"),
+    "maya": ("Maya Chen", "Secretary"),
+    "jordan": ("Jordan Ellis", "President"),
+    "sam": ("Sam Rivera", "Member"),
+    "riley": ("Riley Brooks", "Social Service Officer"),
+    "taylor": ("Taylor Morgan", "Scholarship Chair"),
+    "casey": ("Casey Lane", "Vice President"),
+    "lee": ("Lee Carter", "Treasurer"),
+}
+zone = ZoneInfo("America/New_York")
+
+
+def db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DATA / "chapter.sqlite")
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+
+@app.teardown_appcontext
+def close(_):
+    if "db" in g:
+        g.db.close()
+
+
+with app.app_context():
+    con = db()
+    con.executescript("""
+        CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,title TEXT,place TEXT,starts TEXT,author TEXT);
+        CREATE TABLE IF NOT EXISTS responses(event INTEGER,person TEXT,value TEXT,PRIMARY KEY(event,person));
+        CREATE TABLE IF NOT EXISTS marks(event INTEGER,person TEXT,value TEXT,PRIMARY KEY(event,person));
+        CREATE TABLE IF NOT EXISTS changes(id INTEGER PRIMARY KEY,event INTEGER,person TEXT,actor TEXT,
+            previous TEXT,value TEXT,reason TEXT,at TEXT);
+    """)
+    if "cancelled_at" not in {
+        column[1] for column in con.execute("PRAGMA table_info(events)")
+    }:
+        con.execute("ALTER TABLE events ADD COLUMN cancelled_at TEXT")
+        con.execute("ALTER TABLE events ADD COLUMN cancel_reason TEXT")
+    if not con.execute("SELECT 1 FROM events").fetchone():
+        today = datetime.now(zone)
+        for days, title, place in [
+            (0, "Chapter meeting", "Chapter room"),
+            (2, "Campus service morning", "Panther Plaza"),
+        ]:
+            start = (today + timedelta(days=days)).replace(
+                hour=19 if not days else 9, minute=0
+            )
+            con.execute(
+                "INSERT INTO events(title,place,starts,author) VALUES(?,?,?,?)",
+                (title, place, start.strftime("%Y-%m-%dT%H:%M"), "jordan"),
+            )
+        con.commit()
+
+
+@app.template_filter("date")
+def datefmt(value, fmt):
+    return datetime.fromisoformat(value).strftime(fmt)
+
+
+@app.before_request
+def identity():
+    g.person = session.get("person", "alex")
+    if request.method == "POST":
+        if request.form.get("csrf") != session.get("csrf") or not session.get("csrf"):
+            abort(403)
+    session.setdefault("csrf", secrets.token_urlsafe(20))
+
+
+@app.context_processor
+def handoff_navigation():
+    count = (
+        db()
+        .execute("SELECT COUNT(*) FROM officer_handoffs WHERE recipient=?", (g.person,))
+        .fetchone()[0]
+    )
+    return {"has_handoffs": bool(count)}
+
+
+@app.get("/")
+def home():
+    return display("week")
+
+
+@app.get("/calendar")
+def calendar():
+    return display("calendar")
+
+
+@app.get("/attendance")
+def attendance():
+    return display("attendance")
+
+
+@app.get("/meeting/<int:event>")
+def meeting(event):
+    return display("meeting", event)
+
+
+def display(page, event=None):
+    rows = (
+        db()
+        .execute(
+            """SELECT e.*,r.value response,m.value mark FROM events e
+        LEFT JOIN responses r ON r.event=e.id AND r.person=?
+        LEFT JOIN marks m ON m.event=e.id AND m.person=? ORDER BY starts,id""",
+            (g.person, g.person),
+        )
+        .fetchall()
+    )
+    today = datetime.now(zone).date()
+    now = datetime.now(zone).strftime("%Y-%m-%dT%H:%M")
+    week = [
+        r
+        for r in rows
+        if not r["cancelled_at"]
+        and today.isoformat()
+        <= r["starts"][:10]
+        < (today + timedelta(days=7)).isoformat()
+    ]
+    featured = next((r for r in week if r["starts"] >= now), None)
+    selected = next((r for r in rows if r["id"] == event), None)
+    if page == "meeting" and not selected:
+        abort(404)
+    marks = {
+        r["person"]: r["value"]
+        for r in db().execute("SELECT * FROM marks WHERE event=?", (event,))
+    }
+    changes = (
+        db()
+        .execute(
+            """SELECT c.*,e.title FROM changes c JOIN events e ON e.id=c.event
+        WHERE (c.person=? OR ?='maya') AND (? IS NULL OR c.event=?) ORDER BY c.id DESC LIMIT 8""",
+            (g.person, g.person, event, event),
+        )
+        .fetchall()
+    )
+    try:
+        selected_day = (
+            date.fromisoformat(request.args["day"]) if "day" in request.args else None
+        )
+        month = (
+            date.fromisoformat(request.args["month"] + "-01")
+            if "month" in request.args
+            else (selected_day or today).replace(day=1)
+        )
+        previous = (month - timedelta(days=1)).strftime("%Y-%m")
+        following = (month + timedelta(days=32)).strftime("%Y-%m")
+        weeks = Calendar(firstweekday=6).monthdatescalendar(month.year, month.month)
+    except (ValueError, OverflowError):
+        abort(400)
+    agenda = rows if page == "calendar" else week
+    if page == "calendar" and selected_day:
+        agenda = [r for r in rows if r["starts"][:10] == selected_day.isoformat()]
+    replies = {
+        r["person"]: r["value"]
+        for r in db().execute("SELECT * FROM responses WHERE event=?", (event,))
+    }
+    announcement = (
+        db()
+        .execute(
+            "SELECT * FROM announcements ORDER BY pinned DESC, published DESC, id DESC LIMIT 1"
+        )
+        .fetchone()
+        if page == "week"
+        else None
+    )
+    actions = []
+    if page == "week":
+        unanswered = [r for r in week if not r["response"] and r["starts"] >= now]
+        if unanswered:
+            actions.append(
+                (
+                    "calendar-check",
+                    "Respond to an event",
+                    unanswered[0]["title"],
+                    url_for("meeting", event=unanswered[0]["id"]),
+                )
+            )
+        motion = (
+            db()
+            .execute(
+                """SELECT m.id,m.title FROM motions m WHERE m.closed IS NULL AND NOT EXISTS
+            (SELECT 1 FROM motion_votes v WHERE v.motion=m.id AND v.person=?) ORDER BY m.id DESC LIMIT 1""",
+                (g.person,),
+            )
+            .fetchone()
+        )
+        if motion:
+            actions.append(
+                (
+                    "circle-check",
+                    "Vote on a chapter motion",
+                    motion["title"],
+                    url_for("votes", _anchor=f"motion-{motion['id']}"),
+                )
+            )
+        officer_tasks = (
+            db()
+            .execute(
+                "SELECT COUNT(*) FROM officer_tasks WHERE assigned=? AND status!='Complete'",
+                (g.person,),
+            )
+            .fetchone()[0]
+        )
+        if officer_tasks:
+            actions.insert(
+                0,
+                (
+                    "clipboard-list",
+                    "Officer assignments",
+                    f"{officer_tasks} open",
+                    "/officers",
+                ),
+            )
+        if g.person in ("maya", "riley"):
+            kind = "excuse" if g.person == "maya" else "service"
+            count = (
+                db()
+                .execute(
+                    "SELECT COUNT(*) FROM chapter_requests WHERE status='Pending' AND kind=?",
+                    (kind,),
+                )
+                .fetchone()[0]
+            )
+            if count:
+                actions.insert(
+                    0,
+                    (
+                        "clipboard-list",
+                        "Review requests",
+                        f"{count} awaiting your decision",
+                        "/excuses" if kind == "excuse" else "/service",
+                    ),
+                )
+        pending_handoffs = (
+            db()
+            .execute(
+                "SELECT COUNT(*) FROM officer_handoffs WHERE recipient=? AND received_at IS NULL",
+                (g.person,),
+            )
+            .fetchone()[0]
+        )
+        if pending_handoffs:
+            actions.insert(
+                0,
+                (
+                    "users",
+                    "Acknowledge a term handoff",
+                    f"{pending_handoffs} awaiting receipt",
+                    "/handoffs",
+                ),
+            )
+    return render_template(
+        "hub.html",
+        featured=featured,
+        actions=actions,
+        replies=replies,
+        announcement=announcement,
+        page=page,
+        rows=rows,
+        week=week,
+        e=selected,
+        people=people,
+        agenda=agenda,
+        selected_day=selected_day,
+        weeks=weeks,
+        month=month,
+        previous=previous,
+        following=following,
+        event_days={r["starts"][:10] for r in rows},
+        marks=marks,
+        changes=changes,
+        today=today,
+        until=today + timedelta(days=6),
+    )
+
+
+@app.post("/switch")
+def switch():
+    person = request.form.get("person")
+    if person not in people:
+        abort(400)
+    session["person"] = person
+    event = request.form.get("event", type=int)
+    page = request.form.get("page")
+    if page == "officers" and people[person][1] != "Member":
+        page = "officer_desk"
+    elif page == "progress" and person == "casey":
+        page = "progress"
+    elif page not in (
+        "calendar",
+        "attendance",
+        "service",
+        "excuses",
+        "directory",
+        "board",
+        "resources",
+        "dues",
+        "votes",
+        "minutes",
+        "handoffs",
+    ):
+        page = "home"
+    return redirect(url_for("meeting", event=event) if event else url_for(page))
+
+
+@app.post("/publish")
+def publish():
+    if g.person != "jordan":
+        abort(403)
+    title, place, starts = [
+        request.form.get(k, "").strip() for k in ("title", "place", "starts")
+    ]
+    try:
+        datetime.strptime(starts, "%Y-%m-%dT%H:%M")
+    except ValueError:
+        abort(400)
+    if not all(0 < len(v) <= 100 for v in (title, place)):
+        abort(400)
+    with db() as con:
+        event = con.execute(
+            "INSERT INTO events(title,place,starts,author) VALUES(?,?,?,?)",
+            (title, place, starts, g.person),
+        ).lastrowid
+    flash("Meeting published to the chapter calendar.")
+    return redirect(url_for("meeting", event=event))
+
+
+@app.post("/meeting/<int:event>/<action>")
+def record(event, action):
+    con = db()
+    with con:
+        con.execute("BEGIN IMMEDIATE")
+        meeting_row = con.execute(
+            "SELECT * FROM events WHERE id=?", (event,)
+        ).fetchone()
+        if not meeting_row:
+            abort(404)
+        if meeting_row["cancelled_at"]:
+            flash("This event was cancelled. The attendance record is closed.")
+            return redirect(url_for("meeting", event=event))
+        person = g.person
+        value = request.form.get("value")
+        if action == "rsvp" and value in ("Going", "Can't go"):
+            con.execute(
+                "INSERT OR REPLACE INTO responses VALUES(?,?,?)", (event, person, value)
+            )
+            flash("RSVP saved.")
+        elif action in ("check-in", "roll"):
+            reason = "Member check-in"
+            if action == "roll":
+                if person != "maya":
+                    abort(403)
+                person = request.form.get("person")
+                reason = request.form.get("reason", "").strip()
+                if (
+                    person not in people
+                    or value not in ("Present", "Late", "Absent", "Excused")
+                    or not 1 <= len(reason) <= 200
+                ):
+                    abort(400)
+            else:
+                value = "Present"
+            old = con.execute(
+                "SELECT value FROM marks WHERE event=? AND person=?", (event, person)
+            ).fetchone()
+            if not old or (action == "roll" and old[0] != value):
+                con.execute(
+                    "INSERT OR REPLACE INTO marks VALUES(?,?,?)", (event, person, value)
+                )
+                con.execute(
+                    "INSERT INTO changes VALUES(NULL,?,?,?,?,?,?,?)",
+                    (
+                        event,
+                        person,
+                        g.person,
+                        old[0] if old else "Unmarked",
+                        value,
+                        reason,
+                        datetime.now(zone).isoformat(),
+                    ),
+                )
+                flash("Attendance saved.")
+            else:
+                flash("Attendance already recorded.")
+        else:
+            abort(400)
+    return redirect(url_for("meeting", event=event))
+
+
+register_dues(app, db, people)
+register_board(app, db, people)
+register_requests(app, db, people)
+register_officers(app, db, people)
+register_ballots(app, db, people)
+register_progress(app, db, people)
+register_minutes(app, db, people)
+register_transitions(app, db, people)
+
+
+@app.post("/meeting/<int:event>/cancel")
+def cancel_event(event):
+    if g.person != "jordan":
+        abort(403)
+    reason = request.form.get("reason", "").strip()
+    if not 1 <= len(reason) <= 200:
+        abort(400)
+    with db() as con:
+        changed = con.execute(
+            """UPDATE events SET cancelled_at=?,cancel_reason=?
+            WHERE id=? AND cancelled_at IS NULL""",
+            (datetime.now(zone).isoformat(), reason, event),
+        )
+    if (
+        not changed.rowcount
+        and not db().execute("SELECT id FROM events WHERE id=?", (event,)).fetchone()
+    ):
+        abort(404)
+    flash("Event cancelled. Members can see the reason on the calendar.")
+    return redirect(url_for("meeting", event=event))
+
+
+@app.get("/meeting/<int:event>/calendar.ics")
+def event_reminder(event):
+    from flask import Response
+    from datetime import timezone
+
+    row = db().execute("SELECT * FROM events WHERE id=?", (event,)).fetchone()
+    if not row:
+        abort(404)
+
+    def escape(value):
+        return (
+            value.replace(chr(92), chr(92) * 2)
+            .replace(",", chr(92) + ",")
+            .replace(";", chr(92) + ";")
+            .replace("\r", "")
+            .replace("\n", chr(92) + "n")
+        )
+
+    def utcstamp(value):
+        return value.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+    start = datetime.fromisoformat(row["starts"]).replace(tzinfo=zone)
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Kappa Eta//Chapter Hub Demo//EN",
+        "BEGIN:VEVENT",
+        f"UID:meeting-{event}@kappa-eta.demo",
+        f"DTSTAMP:{utcstamp(datetime.now(zone))}",
+        f"DTSTART:{utcstamp(start)}",
+        f"SUMMARY:{escape(row['title'])}",
+        f"LOCATION:{escape(row['place'])}",
+    ]
+    if row["cancelled_at"]:
+        lines.append("STATUS:CANCELLED")
+    else:
+        lines.extend(
+            [
+                "BEGIN:VALARM",
+                "TRIGGER:-PT30M",
+                "ACTION:DISPLAY",
+                "DESCRIPTION:Chapter event in 30 minutes",
+                "END:VALARM",
+            ]
+        )
+    lines.extend(["END:VEVENT", "END:VCALENDAR"])
+    folded = []
+    for line in lines:
+        part = ""
+        for char in line:
+            if len((part + char).encode()) > 75:
+                folded.append(part)
+                part = " "
+            part += char
+        folded.append(part)
+    return Response(
+        "\r\n".join(folded) + "\r\n",
+        mimetype="text/calendar",
+        headers={
+            "Content-Disposition": f'attachment; filename="chapter-event-{event}.ics"'
+        },
+    )
+
+
+@app.errorhandler(400)
+@app.errorhandler(403)
+@app.errorhandler(404)
+def explain_problem(error):
+    heading, explanation = {
+        400: (
+            "Check the entry",
+            "Go back to the form and check the date, amount, and required fields.",
+        ),
+        403: (
+            "Action unavailable",
+            "Check the selected demo account. For an expired form, reopen the page and try again.",
+        ),
+        404: (
+            "Page unavailable",
+            "This link does not point to an existing chapter page or event.",
+        ),
+    }[error.code]
+    return render_template(
+        "problem.html",
+        page="problem",
+        people=people,
+        heading=heading,
+        explanation=explanation,
+    ), error.code
+
+
+@app.get("/<path:asset>")
+def scholarship(asset):
+    return send_from_directory(ROOT / "scholarship", asset)
+
+
+if __name__ == "__main__":
+    serve(
+        app, host=os.getenv("HUB_HOST", "0.0.0.0"), port=int(os.getenv("PORT", "4178"))
+    )

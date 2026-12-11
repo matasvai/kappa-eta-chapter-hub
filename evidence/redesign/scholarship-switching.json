@@ -1,0 +1,29 @@
+{
+  "test": "Named account navigation across consecutive switches in a shared tab",
+  "checks": [
+    {
+      "name": "Riley Brooks",
+      "scholarshipPersona": "riley",
+      "reviewQueue": false,
+      "routeAndContentVerified": true
+    },
+    {
+      "name": "Taylor Morgan",
+      "scholarshipPersona": "chair",
+      "reviewQueue": true,
+      "routeAndContentVerified": true
+    },
+    {
+      "name": "Lee Carter",
+      "scholarshipPersona": "lee",
+      "reviewQueue": false,
+      "routeAndContentVerified": true
+    },
+    {
+      "name": "Alex Morgan",
+      "scholarshipPersona": "alex",
+      "reviewQueue": false,
+      "routeAndContentVerified": true
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token, status with context %}
+{% set is_president=people[g.person][1]=='President' %}
+{% block title %}Chapter votes{% endblock %}
+{% block content %}
+<style>
+.vote-option{display:flex;align-items:center;gap:12px;border:1px solid var(--ts-border);padding:12px;margin:8px 0;min-height:46px;cursor:pointer;overflow-wrap:anywhere}
+.vote-option input[type=radio]{margin:0;flex:none;width:18px;height:18px}.vote-option:has(:checked){border-color:var(--ts-accent);background:var(--selected)}
+.motion-results,.panel[id^=motion-] h2{overflow-wrap:anywhere}.vote-totals{margin:20px 0}.vote-totals>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;margin:14px 0}.vote-totals dd{font:13px var(--mono);margin:0}
+.vote-totals .bar{grid-column:1/-1;line-height:0}.vote-totals meter{width:100%;height:5px;appearance:none;border:0;background:var(--selected)}.vote-totals meter::-webkit-meter-bar{background:var(--selected);border:0;border-radius:0;height:5px}.vote-totals meter::-webkit-meter-optimum-value{background:var(--ts-accent);border-radius:0}.vote-totals meter::-moz-meter-bar{background:var(--ts-accent)}
+</style>
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Chapter business</div><h1>Chapter votes</h1></div></div>
+<div class="stack">
+{% if is_president %}
+<details class="panel editor" {% if error and request.endpoint=='votes' %}open{% endif %}>
+<summary>{{icon('clipboard-list')}}Publish a motion{{icon('chevron-down')}}</summary>
+<form action="{{url_for('votes')}}" method="post">
+{{token()}}<input type="hidden" name="form_id" value="{{form_id}}">
+{% if error and request.endpoint=='votes' %}<p role="alert" class="notice">{{error}}</p>{% endif %}
+<label>Motion or question<input name="title" maxlength="160" required value="{{request.form.get('title','')}}"></label>
+<label>Choices <small>(one per line)</small><textarea name="options" rows="4" required>{{request.form.get('options','')}}</textarea></label>
+<button class="btn primary">Publish motion</button>
+</form></details>
+{% endif %}
+{% for motion in motions %}
+<section class="panel" id="motion-{{motion.id}}">
+<div class="panelhead"><h2>{{motion.title}}</h2>{{status('Closed' if motion.closed else 'Open', not motion.closed)}}</div>
+{% if motion.closed %}
+<div class="bodycopy motion-results">
+<strong>Final results · {{motion.total}} {{'vote' if motion.total==1 else 'votes'}}</strong>
+{% if not motion.total %}<p>No votes were cast before this motion closed.</p>
+{% elif motion.leaders|length==1 %}<p>Most votes · <b>{{motion.leaders[0]}}</b></p>
+{% else %}<p>Tied for most votes · <b>{{motion.leaders|join(' / ')}}</b></p>{% endif %}
+<dl class="vote-totals">{% for option in motion.options %}
+<div><dt>{{option.label}}</dt><dd>{{option.count}} {{'vote' if option.count==1 else 'votes'}}</dd>
+<dd class="bar" aria-hidden="true"><meter min="0" max="{{motion.total or 1}}" value="{{option.count}}" ></meter></dd></div>
+{% endfor %}</dl>
+<small>Closed by {{people[motion.closed_by][0]}} · {{motion.closed|date('%b %-d, %Y · %-I:%M %p')}} ET</small>
+{% if is_president %}<p><a class="btn primary" href="/officers?motion={{motion.id}}#new-task">Assign follow-up {{icon('arrow-right')}}</a></p>{% endif %}
+</div>
+{% else %}
+<form class="bodycopy" action="{{url_for('cast_vote',motion=motion.id)}}" method="post">
+{{token()}}
+<fieldset style="border:0;padding:0;margin:0 0 12px"><legend style="margin-bottom:12px">{{'Your saved choice' if motion.choice else 'Choose one option'}}</legend>
+{% if error and request.view_args.get('motion')==motion.id %}<p role="alert" class="notice">{{error}}</p>{% endif %}
+{% for option in motion.options %}
+<label class="vote-option"><input type="radio" name="option" value="{{option.position}}" required {% if motion.choice==option.position %}checked{% endif %}> {{option.label}}</label>
+{% endfor %}</fieldset>
+<button class="btn primary">{{'Update vote' if motion.choice else 'Cast vote'}}</button>
+</form>
+{% if is_president %}<details class="editor"><summary>Close voting{{icon('chevron-down')}}</summary>
+<form method="post" action="{{url_for('close_vote',motion=motion.id)}}">{{token()}}
+<p>Closing voting locks all choices and publishes the final totals.</p><button class="btn secondary">Close and show results</button></form></details>{% endif %}
+{% endif %}</section>
+{% endfor %}</div>
+{% endblock %}

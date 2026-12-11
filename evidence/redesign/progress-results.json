@@ -1,0 +1,13 @@
+{
+  "passed": [
+    "Member progress route blocked",
+    "Member goals drawn from scholarship",
+    "Search matches approved record",
+    "Sort uses numeric totals",
+    "Riley opens correct scholarship member",
+    "Prior tab adjustments and tier settings preserved",
+    "Legacy incomplete sample roster migrated for read",
+    "Reading goals leaves stored scholarship state unchanged",
+    "VP route rejects POST"
+  ]
+}

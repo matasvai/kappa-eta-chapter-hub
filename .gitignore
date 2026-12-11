@@ -1,0 +1,10 @@
+.venv/
+.demo-data/
+__pycache__/
+.ruff_cache/
+_site/
+.pyodide-cache/
+.env
+.env.*
+*.sqlite*
+*.pyc

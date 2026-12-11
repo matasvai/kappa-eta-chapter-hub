@@ -1,0 +1,8 @@
+test_all_member_pages (__main__.ChapterTest.test_all_member_pages) ... ok
+test_cancel_and_reminder (__main__.ChapterTest.test_cancel_and_reminder) ... ok
+test_dues_payment_and_reversal (__main__.ChapterTest.test_dues_payment_and_reversal) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.086s
+
+OK

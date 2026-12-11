@@ -1,0 +1,15 @@
+{
+  "browser": "160.0.8195.19",
+  "desktop": "1360x900",
+  "phone": "390x844 Chromium emulation",
+  "passed": [
+    "published meeting",
+    "member RSVP",
+    "check-in retry deduplicated",
+    "member roll write rejected",
+    "secretary correction",
+    "independent mobile session sees correction and reason",
+    "scholarship return navigation",
+    "home no horizontal overflow"
+  ]
+}

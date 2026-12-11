@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% from 'components.html' import token, icon with context %}
+{% block title %}Officer handoffs{% endblock %}
+{% macro packet_card(item) %}
+<article class="bodycopy" id="packet-{{item.id}}">
+  <h3>{{item.role}} · {{item.term}}</h3>
+  <p>{{people[item.sender][0]}} → {{people[item.recipient][0]}}</p>
+  <small>Sent {{item.sent_at|date('%b %-d, %Y · %-I:%M %p')}} ET{% if item.received_at %} · Received {{item.received_at|date('%b %-d, %Y · %-I:%M %p')}} ET{% endif %}</small>
+  <details class="editor" {% if item.recipient==g.person and not item.received_at %}open{% endif %}>
+    <summary>Handoff notes {{icon('chevron-down')}}</summary>
+    <dl>
+      <dt><strong>Priorities</strong></dt><dd style="white-space:pre-wrap;overflow-wrap:anywhere;margin-inline-start:0">{{item.priorities}}</dd>
+      <dt><strong>Key contacts and resources</strong></dt><dd style="white-space:pre-wrap;overflow-wrap:anywhere;margin-inline-start:0">{{item.resources}}</dd>
+      <dt><strong>Next steps</strong></dt><dd style="white-space:pre-wrap;overflow-wrap:anywhere;margin-inline-start:0">{{item.next_steps}}</dd>
+    </dl>
+  </details>
+  {% if item.recipient==g.person and not item.received_at %}<form method="post" action="{{url_for('acknowledge_handoff', packet=item.id)}}">{{token()}}
+    <button class="btn primary">Acknowledge receipt</button></form>{% endif %}
+</article>
+{% endmacro %}
+{% block content %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Officer transitions</div><h1>Term handoffs</h1></div></div>
+{% if error %}<p role="alert" class="notice">{{error}}</p>{% endif %}
+<div class="columns"><div class="stack">
+<section class="panel"><div class="panelhead"><h2>Awaiting receipt</h2><strong>{{awaiting|length}}</strong></div>
+{% for item in awaiting %}{{packet_card(item)}}{% else %}<p class="bodycopy">No handoffs awaiting receipt.</p>{% endfor %}</section>
+<section class="panel"><div class="panelhead"><h2>Received handoffs</h2><strong>{{received|length}}</strong></div>
+{% for item in received %}{{packet_card(item)}}{% else %}<p class="bodycopy">Acknowledged handoffs will appear here.</p>{% endfor %}</section>
+</div>
+{% if can_send %}
+<section class="panel editor"><div class="panelhead"><h2>Prepare a handoff</h2></div>
+<form method="post" action="{{url_for('send_handoff')}}">{{token()}}<input type="hidden" name="submission_key" value="{{submission_key}}">
+<p>{{people[g.person][1]}} handoff from {{people[g.person][0]}}. The recipient and President can read these notes.</p>
+<label>Incoming member<select name="recipient" required><option value="">Choose a member</option>{% for id,person in people.items() %}{% if id!=g.person %}<option value="{{id}}" {{'selected' if request.form.get('recipient')==id}}>{{person[0]}} · {{person[1]}}</option>{% endif %}{% endfor %}</select></label>
+<label>Incoming term<input name="term" maxlength="80" required placeholder="Spring 2027" value="{{request.form.get('term','')}}"></label>
+<label>Priorities<textarea name="priorities" rows="3" maxlength="1200" required>{{request.form.get('priorities','')}}</textarea></label>
+<label>Key contacts and resources<textarea name="resources" rows="3" maxlength="1200" required>{{request.form.get('resources','')}}</textarea></label>
+<label>Next steps<textarea name="next_steps" rows="3" maxlength="1200" required>{{request.form.get('next_steps','')}}</textarea></label>
+<button class="btn primary">Send handoff</button></form></section>
+{% endif %}</div>{% endblock %}

@@ -1,0 +1,87 @@
+/* The academic workspace shares the chapter palette and keeps its own display preferences. */
+.chapter-academics {
+  --sans: Geist, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --display: var(--sans);
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --sidebar: #1b283a;
+  --active: #fdb144;
+  --gutter: clamp(20px, 3vw, 48px);
+}
+.chapter-academics body { font-size: 16px; }
+.chapter-academics :is(button,a,input,select,textarea,.status,.avatar,.theme-switch,.theme-switch::before,.nav-count,.panel,dialog) { border-radius: 0; }
+.chapter-academics :focus-visible { outline-color: #b97408; }
+.chapter-academics .masthead {
+  min-height: 76px; height: auto; gap: 12px; padding: 12px var(--gutter);
+  background: var(--white); border-bottom: 1px solid var(--line);
+}
+.chapter-academics .brand { gap: 14px; color: var(--ink); }
+.chapter-academics .brand-interactive { --logo-width: 110px; }
+.chapter-academics[data-theme="dark"] .brand-interactive :is(.brand-logo,.brand-spin-art) { filter: brightness(0) invert(1); }
+.chapter-academics .brand-logo { width: var(--logo-width); }
+.chapter-academics .brand-name { display: block; font: 700 22px/1.1 var(--sans); letter-spacing: -.045em; }
+.chapter-academics .brand-name span { font: 11px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.chapter-academics .header-right { gap: 20px; }
+.chapter-academics .term, .chapter-academics .eyebrow,
+.chapter-academics .portal-label { font: 600 11px/1.4 var(--mono); letter-spacing: .09em; }
+.chapter-academics .avatar { background: #edf1f6; color: #264167; border-color: #b9c7d6; }
+.chapter-academics .account-button { padding: 0; background: transparent; }
+.chapter-academics .button { font: 650 15px/1.3 var(--sans); text-transform: none; letter-spacing: 0; min-height: 44px; }
+.chapter-academics .button.gold { color: #1b3050; border-color: #e5a044; box-shadow: none; }
+.chapter-academics .sidebar { background: var(--sidebar); color: #e8eef7; padding: 20px 12px; }
+.chapter-academics .sidebar .chapter-back { display: flex; align-items: center; gap: 10px; padding: 10px; color: #e8eef7; text-decoration: none; font: 600 14px/1.5 var(--sans); }
+.chapter-academics .chapter-back:hover { text-decoration: underline; }
+.chapter-academics .chapter-back span { color: var(--active); font-size: 19px; }
+.chapter-academics .sidebar nav { gap: 2px; }
+.chapter-academics .sidebar nav a { font: 550 14px/1.45 var(--sans); min-height: 44px; padding: 10px 14px; color: #e8eef7; background: transparent; border: 1px solid transparent; }
+.chapter-academics .sidebar nav a:hover { background: #293a52; }
+.chapter-academics .sidebar nav .active { color: #152237; background: var(--active); }
+.chapter-academics .sidebar a:focus-visible { outline-color: #ffcf86; outline-offset: -3px; }
+.chapter-academics .portal-label { color: #aebbd0; text-transform: uppercase; }
+.chapter-academics main { min-width: 0; padding: 30px var(--gutter) 60px; }
+.chapter-academics h1, .chapter-academics h2, .chapter-academics h3 { font-weight: 650; letter-spacing: -.035em; }
+.chapter-academics .overview-greeting { font-size: clamp(30px,3.2vw,48px); letter-spacing: -.055em; margin-bottom: 16px; }
+.chapter-academics .overview-grid { align-items: start; }
+.chapter-academics .points-panel { background: var(--navy); border: 1px solid #35455c; border-top: 4px solid var(--gold); padding: clamp(22px,3vw,42px); }
+.chapter-academics .points-number { font-weight: 620; letter-spacing: -.07em; font-variant-numeric: tabular-nums; }
+.chapter-academics .points-number span, .chapter-academics .points-panel p, .chapter-academics .points-foot { color: #d7e2f0; }
+.chapter-academics .points-panel .eyebrow { color: #c4d3e7; }
+.chapter-academics .points-panel .text-btn { font-weight: 600; color: #f4f6f8; }
+.chapter-academics .mini-stat strong { font-weight: 650; }
+.chapter-academics .stats-row, .chapter-academics .panel { background: var(--white); }
+.chapter-academics .overview-stats { border-top: 0; }
+.chapter-academics .checkpoint { padding: 20px; }
+.chapter-academics .mini-calendar-controls button, .chapter-academics .mini-calendar-open { background: var(--paper); }
+.chapter-academics .mini-calendar-open { padding: 10px; }
+.chapter-academics .checkpoint-calendar caption { font-weight: 650; letter-spacing: -.025em; }
+.chapter-academics .mini-calendar-open-label { color: var(--ink); }
+.chapter-academics .theme-switch::before { border-radius: 0; }
+@media (min-width: 901px) {
+  .chapter-academics .workspace { display: grid; grid-template-columns: 208px minmax(0,1fr); min-height: calc(100vh - 76px); }
+  .chapter-academics .sidebar nav { flex-direction: column; }
+  .chapter-academics .portal-label { display: block; margin: 18px 0 8px; border-top: 1px solid #35455c; padding: 22px 13px 4px; }
+}
+@media (max-width: 900px) {
+  .chapter-academics .sidebar { padding: 0 14px 8px; }
+  .chapter-academics .sidebar .chapter-back { padding-left: 6px; }
+  .chapter-academics .sidebar nav { overflow-x: auto; scrollbar-width: thin; }
+  .chapter-academics .sidebar nav a { padding-inline: 10px; }
+  .chapter-academics .portal-label { display: none; }
+}
+@media (max-width: 650px) {
+  .chapter-academics .masthead { padding: 9px 14px; gap: 8px; }
+  .chapter-academics .brand-interactive { --logo-width: 74px; }
+  .chapter-academics .brand { gap: 8px; }
+  .chapter-academics .brand-name { font-size: 17px; }
+  .chapter-academics .brand-name span { font-size: 9px; max-width: 85px; }
+  .chapter-academics .header-right { gap: 8px; }
+  .chapter-academics .account-button { min-height: 44px; min-width: 44px; justify-content: center; }
+  .chapter-academics .account-button > span:not(.avatar) { display: none; }
+  .chapter-academics main { padding: 20px 16px 40px; }
+  .chapter-academics .overview-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 380px) {
+  .chapter-academics .masthead { flex-wrap: wrap; }
+  .chapter-academics .brand-interactive { --logo-width: 68px; }
+  .chapter-academics .overview-stats { grid-template-columns: 1fr; }
+  .chapter-academics .overview-stats .mini-stat { flex-direction: row; align-items: center; gap: 16px; padding: 14px; border: 0; border-bottom: 1px solid var(--line); }
+}

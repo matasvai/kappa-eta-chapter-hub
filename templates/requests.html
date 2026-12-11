@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token, status with context %}
+{% set service_page = kind == 'service' %}
+{% macro entry(r, review=false, full_name=false) %}
+<article class="bodycopy">
+  <strong>{% if service_page %}{{r.title}}{% else %}<a href="/meeting/{{r.event}}">{{r.meeting}}</a>{% endif %}</strong>
+  {{status(r.status, r.status == 'Pending')}}
+  <p>{% if full_name %}{{people[r.person][0]}} · {% endif %}{% if service_page %}{{'%g'|format(r.minutes / 60)}} hours · {{r.service_date|date('%b %-d, %Y')}}{% else %}{{r.meeting_time|date('%b %-d, %Y · %-I:%M %p')}} ET{% endif %}</p>
+  <p>{{r.details}}</p>
+  {% if review %}
+  <div class="editor"><form method="post" action="{{url_for('review_service' if service_page else 'review_excuse', entry=r.id)}}">
+    {{token()}}<label>Review note (required to decline)<input name="note" maxlength="300"></label>
+    <button class="btn primary" name="decision" value="Approved">Approve</button>
+    <button class="btn" name="decision" value="Declined">Decline</button>
+  </form></div>
+  {% elif r.reviewed_by %}
+  <small>{{people[r.reviewed_by][0]}} reviewed {{r.reviewed_at|date('%b %-d, %Y · %-I:%M %p')}} ET</small>
+  {% if r.review_note %}<p>{{r.review_note}}</p>{% endif %}
+  {% else %}<small>Submitted {{r.submitted_at|date('%b %-d, %Y · %-I:%M %p')}} ET</small>{% endif %}
+</article>
+{% endmacro %}
+{% block content %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Member tools</div><h1>{{'Service hours' if service_page else 'Meeting excuses'}}</h1></div></div>
+{% if error %}<p role="alert" class="notice">{{error}}</p>{% endif %}
+<div class="columns">
+<div class="stack">
+{% if officer %}
+<section class="panel"><div class="panelhead"><h2>Awaiting your review</h2>{{status(queue|length|string ~ ' pending', queue|length > 0)}}</div>
+{% for r in queue %}{{entry(r, true, true)}}{% else %}<p class="bodycopy">All caught up.</p>{% endfor %}
+</section>
+{% endif %}
+<section class="panel"><div class="panelhead"><h2>{{'Log service hours' if service_page else 'Request an excuse'}}</h2></div>
+{% if service_page or meetings %}
+<div class="editor"><form action="{{ url_for('submit_service' if service_page else 'submit_excuse') }}" method="post">
+  {{token()}}<input type="hidden" name="submission_key" value="{{submission_key}}">
+  {% if service_page %}
+  <label>Service activity<input name="title" required maxlength="100" value="{{request.form.get('title','')}}"></label>
+  <label>Date of service<input type="date" name="service_date" max="{{today}}" required value="{{request.form.get('service_date',today.isoformat())}}"></label>
+  <label>Hours worked<input type="number" name="hours" min="0.05" max="24" step="0.05" inputmode="decimal" required value="{{request.form.get('hours','')}}"></label>
+  {% else %}
+  <label>Meeting<select name="event" required><option value="">Choose a meeting</option>
+  {% for meeting in meetings %}<option value="{{meeting.id}}" {{'selected' if selected == meeting.id}}>{{meeting.title}} · {{meeting.starts|date('%b %-d, %Y · %-I:%M %p')}}</option>{% endfor %}
+  </select></label>
+  {% endif %}
+  <label>{{'What did you do?' if service_page else 'Reason for the request'}}<textarea name="details" rows="3" required maxlength="600">{{request.form.get('details','')}}</textarea></label>
+  <button class="btn primary" type="submit">{{'Submit hours' if service_page else 'Send request'}}</button>
+</form></div>
+{% else %}<p class="bodycopy">The chapter has no meetings on its calendar.</p>{% endif %}
+</section>
+{% if officer and reviewed %}<section class="panel"><div class="panelhead"><h2>Reviewed entries</h2></div>{% for r in reviewed %}{{entry(r, false, true)}}{% endfor %}</section>{% endif %}
+</div>
+<div class="stack">
+<section class="panel"><div class="panelhead"><h2>{{'Your approved hours' if service_page else 'How excuses affect roll'}}</h2></div>
+<div class="bodycopy">{% if service_page %}<strong>{{'%g'|format(approved_minutes / 60)}} hours</strong><p>The Social Service officer reviews each entry.</p>{% else %}<p>Secretary approval changes an absent or unmarked attendance record to Excused. Present and Late marks stay on the roll.</p>{% endif %}</div></section>
+<section class="panel"><div class="panelhead"><h2>{{'Your service entries' if service_page else 'Your excuse requests'}}</h2></div>
+{% for r in mine %}{{entry(r)}}{% else %}<p class="bodycopy">You have no {{'service entries' if service_page else 'excuse requests'}} yet.</p>{% endfor %}</section>
+</div></div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-10T18:38:27.879846",
+  "passed": [
+    "ordinary task creation using absent or empty source",
+    "reject malformed and oversized source IDs",
+    "reject unknown or still-open motions",
+    "closed motion prefills follow-up form",
+    "server validation preserves motion",
+    "only President creates motion-linked tasks",
+    "decision link retained through Secretary to Treasurer handoff",
+    "Treasurer ledger and Secretary minutes links present"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "tested_at": "2026-12-10T18:40:16.886011",
+  "store": "isolated SQLite",
+  "passed": [
+    "sender must be an officer",
+    "validated distinct recipient",
+    "retry creates one packet",
+    "outgoing officer, incoming member, President can read",
+    "unrelated officer cannot read",
+    "acknowledgment restricted to named recipient",
+    "receipt moves packet to received",
+    "retry retains original timestamp",
+    "role and sent/received timestamps stored",
+    "incoming regular member continues without officer permissions"
+  ]
+}

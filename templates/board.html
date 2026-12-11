@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token, status with context %}
+{% block title %}{{title}}{% endblock %}
+{% block content %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Kappa Eta</div><h1>{{title}}</h1></div></div>
+{% set president = people[g.person][1]=='President' %}
+{% if page=='board' %}
+<div class="stack">
+{% if president %}<details class="panel editor" {% if error %}open{% endif %}><summary>{{icon('clipboard-list')}}Publish an announcement{{icon('chevron-down')}}</summary>
+<form method="post">{{token()}}
+{% if error %}<p role="alert" class="notice">{{error}}</p>{% endif %}
+<label>Title<input name="title" required maxlength="100" value="{{request.form.get('title','')}}"></label>
+<label>Message<textarea rows="4" name="body" required maxlength="2000">{{request.form.get('body','')}}</textarea></label>
+<label>Due date (optional)<input name="due" type="date" value="{{request.form.get('due','')}}"></label>
+<label style="display:flex;align-items:center;gap:.6rem"><input style="width:auto;min-height:1rem" type="checkbox" name="pinned" {% if 'pinned' in request.form %}checked{% endif %}>Pin to the top of the board</label>
+<button class="btn primary">Publish announcement</button></form></details>{% endif %}
+{% for post in notices %}<article class="panel"><div class="panelhead"><h2>{{post.title}}</h2>{% if post.pinned %}{{status('Pinned',true)}}{% endif %}</div>
+<p class="bodycopy" style="white-space:pre-line;overflow-wrap:anywhere">{{post.body}}</p>
+<div class="bodycopy"><small>{{people[post.author][0]}} · <time datetime="{{post.published}}">{{post.published|date('%b %-d, %Y')}}</time>{% if post.due %} · <strong>Due {{post.due|date('%b %-d, %Y')}}</strong>{% endif %}</small></div>
+</article>{% endfor %}</div>
+{% elif page=='directory' %}
+<div class="stack"><section class="panel editor"><form method="get" role="search"><label>Find a member or officer<input name="q" type="search" value="{{query}}" placeholder="Name or role"></label><div><button class="btn primary">Search directory</button> {% if query %}<a class="btn secondary" href="/directory">Clear search</a>{% endif %}</div></form></section>
+<section class="panel"><div class="panelhead"><h2>{{'Search results' if query else 'Chapter roster'}}</h2><span>{{members|length}} {{'member' if members|length==1 else 'members'}}</span></div>
+{% for name,role in members %}<article class="feed"><span class="avatar" aria-hidden="true">{{name.split()[0][0]}}{{name.split()[-1][0]}}</span><div><strong>{{name}}</strong><small>{{role}}</small></div></article>
+{% else %}<div class="empty"><strong>No matching members</strong><p>Try a different name or officer role.</p></div>{% endfor %}</section></div>
+{% else %}
+<div class="stack">{% if president %}<details class="panel editor" {% if error %}open{% endif %}><summary>{{icon('clipboard-list')}}Add a resource{{icon('chevron-down')}}</summary>
+<form method="post">{{token()}}{% if error %}<p role="alert" class="notice">{{error}}</p>{% endif %}
+<label>Resource name<input name="title" required maxlength="100" value="{{request.form.get('title','')}}"></label>
+<label>Category<select name="category">{% for cat in categories %}<option {% if request.form.get('category')==cat %}selected{% endif %}>{{cat}}</option>{% endfor %}</select></label>
+<label>Web address<input name="url" type="url" placeholder="https://" required maxlength="2048" value="{{request.form.get('url','')}}"></label>
+<label>Description (optional)<input name="description" maxlength="240" value="{{request.form.get('description','')}}"></label>
+<button class="btn primary">Save resource</button></form></details>{% endif %}
+{% for cat in categories %}{% set items=links|selectattr('category','equalto',cat)|list %}{% if items %}<section class="panel"><div class="panelhead"><h2>{{cat}}</h2></div>
+{% for item in items %}<article class="feed"><div style="flex:1;min-width:0"><a class="textlink" href="{{item.url}}">{{item.title}} {{icon('arrow-up-right')}}</a>
+{% if item.description %}<p>{{item.description}}</p>{% endif %}</div>{% if president %}<form method="post" action="{{url_for('archive_resource',resource=item.id)}}">{{token()}}<button class="btn secondary" aria-label="Archive {{item.title}}">Archive</button></form>{% endif %}</article>{% endfor %}
+</section>{% endif %}{% endfor %}{% if not links %}<div class="panel empty">No resources available.</div>{% endif %}</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token, status with context %}
+{% block content %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>{{people[g.person][1]}}</div><h1>Officer desk</h1></div></div>
+{% if error %}<p class="notice" role="alert">{{error}}</p>{% endif %}
+<div class="columns">
+<div class="stack">
+<section class="panel"><div class="panelhead"><h2>{{'Chapter assignments' if g.person=='jordan' else 'Your assignments'}}</h2>{{icon('clipboard-list')}}</div>
+{% for task in tasks %}
+<article class="bodycopy"><strong>{{task.title}}</strong> {{status(task.status,task.status=='Open')}}
+<p>{{people[task.assigned][0]}} · Due {{task.due|date('%b %-d, %Y')}}{% if task.status!='Complete' and task.due < today.isoformat() %} · Overdue{% endif %}</p>
+{% if task.source_motion %}<p><a class="textlink" href="/votes#motion-{{task.source_motion}}">Chapter decision · {{task.motion_title}} {{icon('arrow-right')}}</a></p>{% endif %}
+{% if history[task.id][0].note %}<p>{{history[task.id][0].note}}</p>{% endif %}
+{% if g.person in (task.assigned,'jordan') %}
+<details class="editor"><summary>Update or hand off {{icon('chevron-down')}}</summary>
+<form method="post" action="{{url_for('update_officer_task', task=task.id)}}">{{token()}}
+<input type="hidden" name="version" value="{{task.version}}">
+<label>Assigned officer<select name="assigned">{% for id,person in officers.items() %}<option value="{{id}}" {{'selected' if id==task.assigned}}>{{person[0]}} · {{person[1]}}</option>{% endfor %}</select></label>
+<label>Status<select name="status">{% for item in states %}<option {{'selected' if item==task.status}}>{{item}}</option>{% endfor %}</select></label>
+<label>Due date<input type="date" name="due" value="{{task.due}}" required></label>
+<label>Update or handoff note<textarea rows="2" maxlength="600" name="note"></textarea></label><button type="submit" class="btn primary">Save update</button>
+</form></details>{% endif %}
+<details class="editor"><summary>Task history {{icon('chevron-down')}}</summary>
+<ol>{% for item in history[task.id] %}<li><strong>{{people[item.actor][0]}}</strong> · {{item.at|date('%b %-d, %Y · %-I:%M %p')}} ET<br>{{item.status}} · Assigned to {{people[item.assigned][0]}} · Due {{item.due|date('%b %-d, %Y')}}{% if item.note %}<p>{{item.note}}</p>{% endif %}</li>{% endfor %}</ol></details>
+</article>{% else %}<p class="bodycopy">No officer assignments yet.</p>{% endfor %}
+</section>
+</div>
+<div class="stack">
+<section class="panel"><div class="panelhead"><h2>Your officer tools</h2></div>
+<div class="bodycopy">
+{% if g.person=='maya' %}<p><a class="textlink" href="/excuses">Excuse requests {{icon('arrow-right')}}</a> · {{count}} pending</p><p><a class="textlink" href="/calendar">Take or correct roll {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/minutes">Meeting minutes {{icon('arrow-right')}}</a></p>
+{% elif g.person=='riley' %}<p><a class="textlink" href="/service">Service entries {{icon('arrow-right')}}</a> · {{count}} pending</p>
+{% elif g.person=='jordan' %}<p><a class="textlink" href="/calendar#publish">Publish a meeting {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/board">Chapter board {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/votes">Chapter votes {{icon('arrow-right')}}</a></p>
+{% elif g.person=='lee' %}<p><a class='textlink' href='/dues'>Manage dues ledger {{icon('arrow-right')}}</a></p>
+{% elif g.person=='taylor' %}<p><a class="textlink" href="/demo/index.html?account=chair#overview">Scholarship review {{icon('arrow-right')}}</a></p>
+{% elif g.person=='casey' %}<p><a class="textlink" href="/progress">Points and goals {{icon('arrow-right')}}</a></p>{% endif %}
+</div></section>
+<section id="new-task" class="panel editor">
+<div class="panelhead"><h2>{{'Create a follow-up task' if source else 'Create a task'}}</h2></div>
+<form method="post" action="/officers/tasks">{{token()}}<input type="hidden" name="submission_key" value="{{submission_key}}">
+{% set creating = request.endpoint=='create_officer_task' %}
+{% if source %}<input type="hidden" name="source_motion" value="{{source.id}}"><p>Chapter decision · <a href="/votes#motion-{{source.id}}">{{source.title}}</a></p>{% endif %}
+<label>Task name<input name="title" required maxlength="120" value="{{request.form.get('title','') if creating else (('Follow up on ' ~ source.title)|truncate(120,true,'…',0) if source else '')}}"></label>
+{% if g.person=='jordan' %}<label>Assigned officer<select name="assigned">{% for id,person in officers.items() %}<option value="{{id}}" {{'selected' if id==(request.form.get('assigned') if creating else g.person)}}>{{person[0]}} · {{person[1]}}</option>{% endfor %}</select></label>{% endif %}
+<label>Due date<input type="date" name="due" required value="{{request.form.get('due', today.isoformat()) if creating else today.isoformat()}}"></label>
+<label>Task notes (optional)<textarea name="note" maxlength="600" rows="2">{{request.form.get('note','') if creating}}</textarea></label>
+<button class="btn primary">Create task</button></form></section>
+</div></div>
+{% endblock %}

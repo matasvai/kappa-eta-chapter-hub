@@ -1,0 +1,17 @@
+{
+  "isolated_demo_data": true,
+  "passed": [
+    "sample member motion",
+    "President authority for publishing and closing",
+    "distinct option validation",
+    "successful motion publication",
+    "double-submit deduplication",
+    "invalid choice rejected",
+    "member ballot replacement",
+    "concurrent ballot submissions count once per member",
+    "live totals hidden",
+    "close audit",
+    "closed ballots locked",
+    "aggregate totals and ties rendered correctly"
+  ]
+}

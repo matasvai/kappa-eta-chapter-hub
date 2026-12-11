@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Scholarship progress{% endblock %}
+{% block content %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Vice President</div><h1>Scholarship progress</h1></div></div>
+<section class="panel">
+  <div class="panelhead"><h2>Member goals</h2><span class="status">Read only</span></div>
+  <div class="bodycopy">
+    <label>Find a member<input type="search" id="progress-filter" placeholder="Search by name"></label>
+    <label>Sort by<select id="progress-sort"><option value="remaining">Most points to goal</option><option value="points">Most approved points</option><option value="name">Member name</option></select></label>
+  </div>
+  <div class="bodycopy" id="progress-message" role="status">Loading member goals…</div>
+  <noscript><p class="bodycopy">Enable JavaScript to view the scholarship demo data.</p></noscript>
+  <div id="progress-list"></div>
+</section>
+<template id="progress-row"><article class="feed"><div style="width:100%;min-width:0">
+  <strong class="progress-name"></strong><p class="progress-total"></p>
+  <div class="progress-track" style="height:10px;background:#d8dee5;position:relative;overflow:hidden" aria-hidden="true">
+    <div class="progress-fill" style="height:100%;background:#36547b"></div>
+    <div class="progress-marker" style="width:2px;background:#142239;position:absolute;top:0;bottom:0"></div>
+  </div>
+  <small class="progress-checkpoint"></small>
+</div></article></template>
+<script type="module" src="/static/progress.js"></script>
+{% endblock %}

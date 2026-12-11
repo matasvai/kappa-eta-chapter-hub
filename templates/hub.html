@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token, agenda_list, calendar_widget, activity, status with context %}
+{% block content %}
+{% if page=='meeting' %}<a class="back" href="/calendar">{{icon('chevron-left')}}Calendar</a>{% endif %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>{{ 'Chapter overview' if page=='week' else 'Event details' if page=='meeting' else 'Member record' if page=='attendance' else 'Chapter schedule' }}</div><h1>{{title}}</h1></div>
+{% if page=='week' %}<div class="date-range">{{icon('calendar-days')}}{{today.strftime('%b %-d')}} – {{until.strftime('%b %-d, %Y')}}</div>{% endif %}</div>
+
+{% if page=='week' and featured %}
+<article class="feature"><div class="feature-copy"><div class="eyebrow"><span class="live-square"></span>Up next</div><h2>{{featured.title}}</h2>
+<div class="event-meta"><span>{{icon('clock')}}{{'Today' if featured.starts[:10]==today.isoformat() else featured.starts|date('%a, %b %-d')}} · {{featured.starts|date('%-I:%M %p')}} ET</span><span>{{icon('map-pin')}}{{featured.place}}</span></div>
+<a class="btn orange" href="/meeting/{{featured.id}}">{{'View event' if featured.response else 'View event & RSVP'}} {{icon('arrow-right')}}</a></div>
+<div class="feature-art" aria-hidden="true"><img alt="" src="/static/campus.webp" width="1200" height="600"></div></article>
+{% endif %}
+
+{% if page in ('week','calendar') %}
+<div class="columns"><div class="stack">
+{% if g.person=='jordan' %}<details class="panel editor" id="publish"><summary>{{icon('calendar-plus')}}Publish a meeting{{icon('chevron-down')}}</summary>
+<form method="post" action="/publish">{{token()}}<label>Meeting name<input name="title" maxlength="100" required></label><label>Location<input name="place" maxlength="100" required></label><label>Date and time (Eastern)<input type="datetime-local" name="starts" value="{{today}}T19:00" required></label><button class="btn primary">Publish meeting</button></form></details>{% endif %}
+<section class="panel"><div class="panelhead"><h2>{{'Weekly agenda' if page=='week' else selected_day.strftime('%A, %B %-d') if selected_day else 'All events'}}</h2>
+{% if page=='week' %}<a class="textlink" href="/calendar">Full calendar {{icon('arrow-right')}}</a>{% elif selected_day %}<a class="textlink" href="/calendar">All events {{icon('arrow-right')}}</a>{% endif %}</div>
+{{agenda_list(agenda)}}</section>
+{% if page=='week' and announcement %}<section class="panel"><div class="panelhead"><h2>Chapter board</h2><a class="textlink" href="/board">All notices {{icon('arrow-right')}}</a></div><div class="bodycopy"><strong>{{announcement.title}}</strong><p>{{announcement.body|truncate(180)}}</p><small>{{people[announcement.author][0]}} · {{announcement.published|date('%b %-d')}}</small></div></section>{% endif %}
+{% if changes or page=='calendar' %}{{activity()}}{% endif %}
+</div><div class="stack" id="month">
+{% if actions %}<section class="panel"><div class="panelhead"><h2>Needs your attention</h2></div>{% for glyph,label,hint,link in actions %}<a class="taskrow" href="{{link}}">{{icon(glyph)}}<span><strong>{{label}}</strong><small>{{hint}}</small></span>{{icon('chevron-right')}}</a>{% endfor %}</section>{% endif %}{{calendar_widget()}}</div></div>
+
+{% elif page=='meeting' %}
+<p class="detail-meta event-meta"><span>{{icon('calendar-days')}}{{e.starts|date('%a, %B %-d, %Y')}}</span><span>{{icon('clock')}}{{e.starts|date('%-I:%M %p')}} ET</span><span>{{icon('map-pin')}}{{e.place}}</span></p>
+{% if e.cancelled_at %}<section class="panel"><div class="panelhead"><h2>Event cancelled</h2></div><div class="bodycopy">{{e.cancel_reason}}<p>Your RSVP · {{e.response or "No response"}} &nbsp; / &nbsp; Attendance · {{e.mark or "Unmarked"}}</p><p>{{e.cancelled_at|date('%b %-d · %-I:%M %p')}} ET</p></div></section>{% else %}
+<div class="columns"><div class="stack"><section class="panel"><div class="panelhead"><h2>Your RSVP</h2>{{status(e.response or 'Awaiting response', not e.response)}}</div>
+<form class="actionform" action="/meeting/{{e.id}}/rsvp" method="post">{{token()}}<button class="btn {{'primary' if e.response != "Can't go" else 'secondary'}}" name="value" value="Going" aria-pressed="{{'true' if e.response=='Going' else 'false'}}">{{icon('check')}}Going</button><button class="btn {{'primary' if e.response=="Can't go" else 'secondary'}}" name="value" value="Can't go" aria-pressed="{{'true' if e.response=="Can't go" else 'false'}}">Can't go</button></form></section>
+<section class="panel"><div class="panelhead"><h2>Attendance</h2>{{status(e.mark or 'Unmarked')}}</div>
+{% if not e.mark %}<form class="actionform" action="/meeting/{{e.id}}/check-in" method="post">{{token()}}<button class="btn primary">{{icon('calendar-check')}}Check in</button></form>{% else %}<p class="bodycopy">Your mark is <strong>{{e.mark}}</strong>.</p>{% endif %}</section>
+{% if g.person in ('jordan','maya') %}<details class="editor panel"><summary>{{icon('users')}}RSVP list · {{replies.values()|select('equalto','Going')|list|length}} going{{icon('chevron-down')}}</summary>{% for id,(who,job) in people.items() %}<div class="summaryrow"><span>{{who}}</span>{{status(replies.get(id,'No response'))}}</div>{% endfor %}</details>{% endif %}
+{% if g.person=='maya' %}<section class="panel"><div class="panelhead"><h2>Secretary’s roll</h2>{{icon('users')}}</div>{% for id,(member,job) in people.items() %}<details class="roster editor"><summary>{{member}} {{status(marks.get(id,'Unmarked'))}}{{icon('chevron-down')}}</summary><form action="/meeting/{{e.id}}/roll" method="post">{{token()}}<input type="hidden" name="person" value="{{id}}"><label>Attendance mark<select name="value">{% for mark in ['Present','Late','Absent','Excused'] %}<option {{'selected' if marks.get(id)==mark}}>{{mark}}</option>{% endfor %}</select></label><label>Reason<input name="reason" maxlength="200" required></label><button class="btn primary">Save mark</button></form></details>{% endfor %}</section>{% endif %}</div><div class="stack"><section class="panel"><div class="panelhead"><h2>Event tools</h2></div>
+<a class="taskrow" href="/meeting/{{e.id}}/calendar.ics">{{icon('calendar-plus')}}<span><strong>Add to my calendar</strong><small>Includes a 30-minute reminder</small></span>{{icon('arrow-right')}}</a>
+<a class="taskrow" href="/excuses?event={{e.id}}">{{icon('clipboard-list')}}<span><strong>Request an excuse</strong></span>{{icon('arrow-right')}}</a>
+<a class="taskrow" href="/minutes?event={{e.id}}">{{icon('bookmark')}}<span><strong>Meeting minutes</strong></span>{{icon('arrow-right')}}</a>
+</section>{{activity()}}
+{% if g.person=='jordan' %}<details class="panel editor"><summary>Cancel this event {{icon('chevron-down')}}</summary><form method="post" action="/meeting/{{e.id}}/cancel">{{token()}}<label>Reason for cancellation<input name="reason" maxlength="200" required></label><button class="btn secondary">Confirm cancellation</button></form></details>{% endif %}</div></div>{% endif %}
+{% else %}<div class="columns"><section class="panel"><div class="panelhead"><h2>Recorded attendance</h2>{{icon('calendar-check')}}</div>{% set marked=rows|selectattr('mark')|list|reverse|list %}{% if marked %}{{agenda_list(marked,true)}}{% else %}<div class="empty"><strong>No marks recorded</strong><p>Open a meeting to check in and start your attendance history.</p><a href="/calendar" class="textlink">Open calendar {{icon('arrow-right')}}</a></div>{% endif %}</section><div>{{activity()}}</div></div>{% endif %}
+{% endblock %}

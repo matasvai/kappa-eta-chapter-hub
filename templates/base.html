@@ -1,0 +1,37 @@
+{% from 'components.html' import icon, token, agenda_list, calendar_widget, activity, status with context %}
+{% set scholarship_url='/demo/index.html?account=' ~ {"maya":"test1","sam":"test2","jordan":"jordan","alex":"member","riley":"riley","taylor":"chair","casey":"vp","lee":"lee"}[g.person] ~ '#overview' %}
+{% if g.person=='casey' %}{% set scholarship_url='/progress' %}{% endif %}
+{% set name,role=people[g.person] %}
+{% set title={'week':'This week','calendar':'Chapter calendar','attendance':'My attendance','meeting':e.title if e is defined and e else '', 'service':'Service hours','excuses':'Excuses','handoffs':'Term handoffs','minutes':'Meeting minutes','dues':'Dues ledger','votes':'Chapter votes','progress':'Member progress','directory':'Directory','board':'Chapter board','resources':'Resources','officers':'Officer desk'}.get(page,'Chapter Hub') %}
+<!doctype html><html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#101725"><link rel="icon" href="/static/chapter-icon-192.png"><link rel="apple-touch-icon" href="/static/chapter-icon-192.png"><link rel="manifest" href="/static/manifest.webmanifest"><title>{% block title %}{{title}}{% endblock %} · Chapter Hub</title><link rel="stylesheet" href="/static/hub.css"></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+<aside class="rail"><a href="/" class="brand" aria-label="Chapter Hub home"><svg class="brandmark" viewBox="-84 -84 168 168" aria-hidden="true"><defs><path id="cross-arm" d="M-50.5-75.5H50.5L20.85-31.17A37.5 37.5 0 0 0-20.85-31.17Z"/></defs><use href="#cross-arm"/><use href="#cross-arm" transform="rotate(90)"/><use href="#cross-arm" transform="rotate(180)"/><use href="#cross-arm" transform="rotate(270)"/><circle r="26" fill="none" stroke="currentColor" stroke-width="10"/></svg><span>Chapter Hub<small>KAPPA ETA</small></span></a>
+<button type="button" class="mobilemenu" aria-controls="workspace-nav" aria-expanded="false">{{icon('menu')}} Menu</button>
+<nav aria-label="Chapter navigation" id="workspace-nav">
+{% set officer_nav=[('officers','/officers','Officer desk','clipboard-list')] if role!='Member' else [] %}
+{% set handoff_nav=[('handoffs','/handoffs','Term handoffs','users')] if role!='Member' or has_handoffs else [] %}
+{% set navgroups=[
+ ('Workspace',[('week','/','This week','layout-dashboard'),('calendar','/calendar','Calendar','calendar-days'),('board','/board','Chapter board','bookmark'),('votes','/votes','Voting','circle-check')] + officer_nav + handoff_nav),
+ ('Member tools',[('attendance','/attendance','My attendance','calendar-check'),('excuses','/excuses','Excuses','clipboard-list'),('service','/service','Service hours','clock'),('dues','/dues','Dues ledger','clipboard-list'),('scholarship',scholarship_url,'Scholarship','graduation-cap')]),
+ ('Chapter',[('minutes','/minutes','Meeting minutes','clipboard-list'),('directory','/directory','Directory','users'),('resources','/resources','Resources','bookmark')])
+] %}
+{% for group,items in navgroups %}<div class="rail-label">{{group}}</div>
+{% for key,url,label,glyph in items %}
+<a class="{{'active' if page==key or (page=='meeting' and key=='calendar')}}" {% if page==key %}aria-current="page"{% endif %} href="{{url}}">{{icon(glyph)}}<span>{{label}}</span>{% if key=='scholarship' %}{{icon('arrow-up-right')}}{% endif %}</a>
+{% endfor %}{% endfor %}
+
+</nav>
+<div class="rail-foot"><strong>ΑΤΩ</strong><span>Alpha Tau Omega<small>Florida Tech</small></span></div>
+</aside>
+<div class="work"><header class="topbar"><div class="crumb"><span>Kappa Eta</span>{{icon('chevron-right')}}<b>{{'Event details' if page=='meeting' else 'Workspace'}}</b></div>
+<details class="account"><summary aria-label="Switch demo account, current account {{name}}"><span class="avatar">{{name.split()[0][0]}}{{name.split()[1][0]}}</span><span>{{name}}<small>{{role}}</small></span>{{icon('chevron-down')}}</summary>
+<form action="/switch" method="post">{{token()}}<input type="hidden" name="page" value="{{page}}">{% if e %}<input type="hidden" name="event" value="{{e.id}}">{% endif %}<p class="eyebrow">Switch demo account</p>{% for id,(person,job) in people.items() %}<button name="person" value="{{id}}" type="submit">{{person}}<small>{{job}}</small></button>{% endfor %}</form></details></header>
+<main id="main">
+{% for msg in get_flashed_messages() %}<p role="status" class="notice">{{icon('circle-check')}}{{msg}}</p>{% endfor %}
+{% block content %}{% endblock %}
+<footer><span>Kappa Eta · Florida Institute of Technology</span><span class="pilot"><i></i>Demo workspace</span></footer>
+</main></div></div>
+<script>const menu=document.querySelector('.mobilemenu'); const rail=document.querySelector('.rail'); menu.addEventListener('click',()=>{const open=rail.classList.toggle('open');menu.setAttribute('aria-expanded',String(open))}); document.addEventListener('keydown', e=>{if(e.key==='Escape' && rail.classList.contains('open')){rail.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.focus()}}); const account = document.querySelector('.account'); document.addEventListener('click', e => {if (!account.contains(e.target)) account.open = false}); document.addEventListener('keydown', e => {if (e.key === 'Escape' && account.open) {account.open = false; account.querySelector('summary').focus()}});</script>
+</body></html>

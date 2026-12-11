@@ -1,0 +1,35 @@
+{
+  "tested_at": "2026-12-10T18:37:07.547287-05:00",
+  "checks": [
+    "desktop keyboard skip navigation",
+    "desktop directory, resources, board, service hours, excuses, dues and voting navigation",
+    "desktop main navigation, empty attendance, month navigation, date filtering and viewport fit",
+    "phone keyboard skip navigation",
+    "phone directory, resources, board, service hours, excuses, dues and voting navigation",
+    "phone main navigation, empty attendance, month navigation, date filtering and viewport fit",
+    "Scholarship opens matching member and returns to hub",
+    "President publishes meeting",
+    "Phone member finds published event, RSVPs, and checks in",
+    "Repeated check-in preserves one mark and one audit entry",
+    "Member cannot correct roll or publish",
+    "Secretary correction visible in independent phone session, including actor and reason, with original RSVP preserved",
+    "Corrected mark and event appear in member attendance history",
+    "Home fits at 320, 375, 768, and 1024 CSS pixels",
+    "Open motion, mobile member voting, President close and published final results",
+    "Phone member submits hours, Social Service officer approves, member sees credit",
+    "Excuse request, Secretary approval, and resulting attendance history",
+    "Officer desk creates an assignment"
+  ],
+  "axe": {
+    "desktop-home": [],
+    "phone-home": [],
+    "phone-meeting": [],
+    "desktop-secretary": []
+  },
+  "errors": [],
+  "phone": {
+    "device": "iPhone 13 emulation",
+    "webkit": "27.2"
+  },
+  "chromium": "160.0.8195.19"
+}

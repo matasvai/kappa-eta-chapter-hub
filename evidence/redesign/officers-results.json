@@ -1,0 +1,17 @@
+{
+  "tested_at": "2026-12-10T18:35:59.688908",
+  "store": "isolated SQLite",
+  "pass": [
+    "officer-only route and creation",
+    "president assignment and duplicate submission",
+    "officer self assignment",
+    "unrelated task hidden",
+    "unrelated officer write rejected",
+    "handoff note required",
+    "assignee handoff",
+    "former owner read-only",
+    "stale update rejected",
+    "complete and audit persisted",
+    "role-specific queue links"
+  ]
+}

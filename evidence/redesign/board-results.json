@@ -1,0 +1,14 @@
+{
+  "passed": [
+    "Member can read pinned board announcement",
+    "Member cannot publish",
+    "Member cannot archive",
+    "Secretary is in directory",
+    "Directory search empty state",
+    "President can publish with date and pin",
+    "Unsafe link blocked",
+    "President can add resource",
+    "Archive removes new resource",
+    "Fictional chapter records isolated"
+  ]
+}

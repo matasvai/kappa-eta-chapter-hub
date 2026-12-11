@@ -1,0 +1,16 @@
+{
+  "tested_at": "2026-12-10T18:37:13.564928",
+  "storage": "isolated SQLite",
+  "passed": [
+    "secretary draft",
+    "member and president writes rejected",
+    "draft-only meeting hidden in public archive",
+    "publication",
+    "retry deduplicated",
+    "published text remains during private revisions",
+    "stale writes rejected",
+    "revised publication and historical publications available",
+    "private drafts excluded from member history",
+    "unknown meeting returns 404"
+  ]
+}

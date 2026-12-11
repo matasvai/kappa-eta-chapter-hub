@@ -1,0 +1,26 @@
+{
+  "version": "service-project-v1",
+  "added": {
+    "events": 1,
+    "meeting_minutes": 1,
+    "motions": 1,
+    "motion_options": 2,
+    "motion_votes": 6,
+    "officer_tasks": 1,
+    "officer_task_history": 2,
+    "chapter_requests": 1,
+    "responses": 0,
+    "marks": 0,
+    "changes": 0,
+    "dues_entries": 0
+  },
+  "preservedEveryPreexistingRow": true,
+  "identicalRepeatRun": true,
+  "foreignKeyCheck": "passed",
+  "motionVotes": [
+    4,
+    2
+  ],
+  "linkedOfficerTask": "Riley Brooks, In progress",
+  "serviceReview": "Sam Rivera, pending, 90 minutes"
+}

@@ -1,0 +1,47 @@
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true" focusable="false"><use href="/static/icons.svg#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro token() %}<input type="hidden" name="csrf" value="{{session.csrf}}">{% endmacro %}
+
+{% macro datechip(r) -%}
+<time class="datechip" datetime="{{r.starts}}"><small>{{r.starts|date('%b')}}</small><strong>{{r.starts|date('%d')}}</strong></time>
+{%- endmacro %}
+
+{% macro status(text, warm=false) -%}
+<span class="status {{'warm' if warm else ''}}"><i></i>{{text}}</span>
+{%- endmacro %}
+
+{% macro agenda_list(events, attendance=false) %}
+<ul class="agenda">
+{% for r in events %}
+<li><a class="eventrow" href="/meeting/{{r.id}}">
+  {{datechip(r)}}
+  <div class="eventinfo"><strong>{{r.title}}</strong><small>{{r.starts|date('%-I:%M %p')}} · {{r.place}}</small></div>
+  <span class="rowstatus">{{status('Cancelled') if r.cancelled_at and not attendance else status(r.mark or 'Unmarked') if attendance else status(r.response or 'RSVP needed', not r.response)}}</span>
+  {{icon('chevron-right')}}
+</a></li>
+{% else %}<li class="empty">No events scheduled for this period.</li>{% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro calendar_widget() %}
+<section class="panel month">
+<div class="monthhead"><h2>{{month.strftime('%B %Y')}}</h2>
+<div class="arrows"><a href="?month={{previous}}#month" aria-label="Previous month">{{icon('chevron-left')}}</a><a href="?month={{following}}#month" aria-label="Next month">{{icon('chevron-right')}}</a></div></div>
+<div class="dates" aria-label="Chapter calendar">
+{% for weekday in ['Su','Mo','Tu','We','Th','Fr','Sa'] %}<span class="dow">{{weekday}}</span>{% endfor %}
+{% for week in weeks %}{% for day in week %}
+{% if day.month==month.month %}
+<a class="day {{'today' if day==today}} {{'has-event' if day.isoformat() in event_days}} {{'selected' if day==selected_day}}" href="/calendar?day={{day.isoformat()}}" aria-label="{{day.strftime('%A, %B %-d, %Y')}}{{', chapter event' if day.isoformat() in event_days}}" {% if day==today %}aria-current="date"{% endif %}>{{day.day}}</a>
+{% else %}<span class="outside">{{day.day}}</span>{% endif %}
+{% endfor %}{% endfor %}</div>
+<div class="legend"><span><i class="todaykey"></i>Today</span><span><i class="eventkey"></i>Chapter event</span></div></section>
+{% endmacro %}
+
+{% macro activity() %}
+<section class="panel"><div class="panelhead"><h2>{{'Chapter activity' if g.person=='maya' else 'Recent activity'}}</h2>{{icon('activity')}}</div>
+{% for c in changes %}
+<article class="feed"><span class="feed-icon">{{icon('calendar-check')}}</span><div><strong>{{people[c.person][0]}} · {{c.value}}</strong><a href="/meeting/{{c.event}}">{{c.title}}</a><p>{{c.previous}} → {{c.value}} · {{c.reason}}</p><small>{{people[c.actor][0]}} · {{c.at|date('%b %-d, %-I:%M %p')}}</small></div></article>
+{% else %}<div class="feed empty"><span class="feed-icon">{{icon('clipboard-list')}}</span><div><strong>No attendance updates yet</strong><p>Check in at a meeting to see your first record here.</p></div></div>{% endfor %}</section>
+{% endmacro %}
