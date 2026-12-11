@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token with context %}
+{% block content %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Member walkthrough</div><h1>Attendance warning demo</h1></div></div>
+<section class="panel">
+  <div class="panelhead"><h2>Jamie Parker</h2><small>Fictional member</small></div>
+  <div class="bodycopy">
+    <p>Jamie missed a chapter meeting, a formal meeting, and a required service day. The formal meeting absence was excused. Open the record to see why each absence triggers a different warning under the chapter bylaws.</p>
+    <form action="/switch" method="post">{{token()}}<input type="hidden" name="person" value="jamie"><button class="btn orange" type="submit">Open Jamie’s attendance {{icon('arrow-right')}}</button></form>
+  </div>
+</section>
+{% endblock %}

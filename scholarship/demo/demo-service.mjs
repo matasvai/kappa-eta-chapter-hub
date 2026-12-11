@@ -27,6 +27,8 @@ const storageKey = hub => {
   return projectPath === "/" ? key : projectPath + key;
 };
 const hubMembers = members.filter(member => ["alex", "jordan", "chair"].includes(member.id));
+// Fictional cumulative records are returned only with the current member's profile.
+const cumulativeGpas = { jamie: 2.42 };
 function newState(hub) {
   const state = seed();
   if (hub) state.submissions = state.submissions.filter(item => hubMembers.some(member => member.id === item.owner));
@@ -182,7 +184,7 @@ async function handleRequest(req, path, hub) {
       return s;
     };
     if (path === "/api/me" && req.method === "GET")
-      return json({ user, today: TODAY });
+      return json({ user: { ...user, cumulativeGpa: cumulativeGpas[user.id] }, today: TODAY });
     if (path === "/api/credit-requests" && req.method === "GET")
       return json({ credits: user.credits, requests: (state.creditRequests || []).filter(item => user.role === "chair" || item.owner === user.id).map(creditSummary) });
     if (path === "/api/credit-requests" && req.method === "POST") {

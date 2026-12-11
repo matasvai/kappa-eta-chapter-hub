@@ -16,9 +16,12 @@
   {% endfor %}
   <div class="bodycopy">
   {% if items|selectattr('level','equalto','over')|list %}
-    <p>Article V connects exceeding an attendance limit with loss of good standing and a judicial hearing. Contact the Secretary to check your record. The Judicial Committee handles disciplinary review.</p>
+    <p>Ask the <a href="/directory?q=Secretary">Secretary</a> to verify your record. Under Article V, exceeding a limit affects good standing and calls for a judicial hearing.</p>
+    {% if not on_home %}<details class="absence-events"><summary>What this means for a member</summary>
+      <p>A member who loses good standing loses voting rights on membership, officer elections, and bylaw changes. For an attendance violation, the member must meet attendance requirements the following academic semester and fulfill any Judicial Committee requirements to regain good standing.</p>
+    </details>{% endif %}
   {% endif %}
-  {% if on_home %}<a class="textlink" href="/attendance">Review my attendance →</a>{% else %}<small>Chapter bylaws · Article V §§1.2.1 and 2–2.2, pp. 4–5.</small>{% endif %}
+  {% if on_home %}<a class="textlink" href="/attendance">Review my attendance →</a>{% else %}<small>Chapter bylaws · Article V §§1.2.1 and 2–2.4.2, pp. 4–5.</small>{% endif %}
   </div>
 </section>
 {% endif %}

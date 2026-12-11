@@ -3,6 +3,7 @@ import { pointBreakdown, sumPoints } from "../point-adjustment-data.mjs";
 import { DEFAULT_CATEGORIES, categoriesFor, categoryForSubmission, categoryView, scoreCategory } from "../category-data.mjs";
 export const TODAY = "2026-09-28";
 export const members = [
+  { id: "jamie", name: "Jamie Parker", initials: "JP", email: "jamie.parker@example.edu", role: "member", tier: 2, credits: 15, gpa: "3.20", goal: 55, checkpoint: 28 },
   { id: "lee", name: "Lee Carter", initials: "LC", email: "lee.carter@example.edu", role: "member", tier: 2, credits: 15, gpa: "3.22", goal: 55, checkpoint: 28 },
   { id: "riley", name: "Riley Brooks", initials: "RB", email: "riley.brooks@example.edu", role: "member", tier: 1, credits: 12, gpa: "3.60", goal: 40, checkpoint: 20 },
   { id: "test2", name: "Sam Rivera", initials: "SR", email: "test2@example.edu", role: "member", tier: 4, credits: 15, gpa: "2.65", goal: 90, checkpoint: 45 },

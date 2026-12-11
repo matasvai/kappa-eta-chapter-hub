@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token, status with context %}
+{% block title %}Meeting obligations{% endblock %}
+{% block content %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Chapter meetings</div><h1>Meeting obligations</h1></div></div>
+<div class="stack">
+{% if entries or g.person in ('jordan','maya') %}
+<section class="panel">
+  <div class="panelhead"><h2>{{'Committee attendance inbox' if g.person=='maya' else 'Committee attendance reports'}}</h2></div>
+  <div class="bodycopy"><p>Article V §1.2.1.4.1 gives the committee head 48 hours after a meeting to send attendance to the Secretary.</p></div>
+  {% for event in entries %}
+  <article class="bodycopy editor" id="committee-{{event.id}}">
+    <h3><a class="textlink" href="/meeting/{{event.id}}">{{event.title}}</a></h3>
+    <p>Scheduled {{event.starts|date('%b %-d, %Y · %-I:%M %p')}} ET{% if event.head %} · Committee head {{people[event.head][0]}}{% endif %}</p>
+    {% if event.ended %}<p>Meeting ended {{event.end_label}} · Report due {{event.due_label}}</p>{% endif %}
+    {% if event.sent %}
+      <p>{{status('Receipt acknowledged' if event.acknowledged else 'Delivered to Secretary')}} · {{'After deadline' if event.sent_late else 'On time'}}</p>
+      <p>Sent {{event.sent_label}}</p>
+      {% if g.person in ('maya', event.head) %}<p style="white-space:pre-line;overflow-wrap:anywhere">{{event.attendance}}</p>{% endif %}
+      {% if event.acknowledged %}<p>Receipt recorded {{event.receipt_label}}</p>
+      {% elif g.person=='maya' %}
+        <form method="post" action="/committee-reports/{{event.id}}/acknowledge">
+          {{token()}}<button class="btn secondary">Acknowledge receipt</button>
+        </form>
+      {% endif %}
+    {% else %}
+      {% if event.ended %}<p>{{status('Report overdue' if event.overdue else 'Report due', true)}}</p>
+      {% else %}<p>{{'Awaiting actual meeting end time' if event.head else 'Committee head needed'}}</p>{% endif %}
+      {% if g.person=='jordan' %}
+      <details class="editor">
+        <summary>{{'Change committee head' if event.head else 'Assign committee head'}} {{icon('chevron-down')}}</summary>
+        <form action="/committee-reports/{{event.id}}/assign" method="post">
+          {{token()}}
+          <label>Committee head<select name="head" required>
+            <option value="">Choose a member</option>
+            {% for id,(name,role) in people.items() %}<option value="{{id}}" {{'selected' if id==event.head}}>{{name}}</option>{% endfor %}
+          </select></label>
+          <button class="btn secondary">Save head</button>
+        </form>
+      </details>
+      {% endif %}
+      {% if g.person==event.head %}
+        {% if event.ended %}<details class="editor"><summary>Correct end time {{icon('chevron-down')}}</summary>{% endif %}
+          <form action="/committee-reports/{{event.id}}/ended" method="post">
+            {{token()}}<label>Actual meeting end (Eastern)<input type="datetime-local" name="ended" required></label>
+            <button class="btn secondary">Record end time</button>
+          </form>
+        {% if event.ended %}</details>
+          <form action="/committee-reports/{{event.id}}/send" method="post">
+            {{token()}}<label>Attendance report<textarea name="attendance" rows="3" maxlength="3000" placeholder="List attendees and absences." required></textarea></label>
+            <button class="btn primary">Send report to Secretary</button>
+          </form>
+        {% endif %}
+      {% endif %}
+    {% endif %}
+  </article>
+  {% else %}<p class="empty">No committee meetings to report.</p>{% endfor %}
+</section>
+{% endif %}
+{% if people[g.person][1]!='Member' %}
+<section class="panel editor">
+  <div class="panelhead"><h2>Formal meeting calendar</h2></div>
+  <div class="bodycopy"><p>Article VI §2 requires at least one formal meeting each month during the academic year. Choose a month in the chapter’s academic year to check the schedule.</p></div>
+  <form method="get" action="/meeting-obligations">
+    <label>Academic-year month<input type="month" name="month" value="{{month}}" required></label>
+    <button class="btn secondary">Check month</button>
+  </form>
+  <div class="bodycopy">
+    {% if formal %}
+      <strong>Formal meeting scheduled · {{month_label}}</strong>
+      {% for event in formal %}<p><a class="textlink" href="/meeting/{{event.id}}">{{event.title}}</a> · {{event.starts|date('%b %-d')}}</p>{% endfor %}
+    {% else %}
+      <strong>No formal meeting on the calendar · {{month_label}}</strong>
+      <p>If the chapter is in session, confirm the meeting date and add it to the calendar.</p>
+      {% if g.person=='jordan' %}<a class="textlink" href="/calendar#publish">Publish a meeting {{icon('arrow-right')}}</a>{% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

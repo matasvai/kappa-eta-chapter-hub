@@ -26,11 +26,13 @@ from attendance_policy import LIMITS, RESTRICTED, attendance_warnings, current_t
 from transitions import register_transitions
 from chapter_minutes import register_minutes
 from officers import register_officers
-from chapter_ballots import register_ballots
+from chapter_ballots import next_motion_notice, next_open_vote, register_ballots
+from bylaw_agenda import register_bylaw_agenda
+from seed_demo import seed_warning_member
 from chapter_progress import register_progress
 from chapter_dues import register_dues
 from chapter_board import register_board
-from chapter_requests import register_requests
+from chapter_requests import EXCUSE_EVENT_TYPES, register_requests
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.getenv("HUB_DATA", ROOT / ".demo-data"))
@@ -46,6 +48,7 @@ app.secret_key = key.read_bytes()
 app.config.update(MAX_CONTENT_LENGTH=16384, SESSION_COOKIE_SAMESITE="Lax")
 people = {
     "alex": ("Alex Morgan", "Member"),
+    "jamie": ("Jamie Parker", "Member"),
     "maya": ("Maya Chen", "Secretary"),
     "jordan": ("Jordan Ellis", "President"),
     "sam": ("Sam Rivera", "Member"),
@@ -88,6 +91,10 @@ with app.app_context():
         con.execute("ALTER TABLE events ADD COLUMN attendance_category TEXT")
     if "academic_term" not in columns:
         con.execute("ALTER TABLE events ADD COLUMN academic_term TEXT")
+    if "excuse_event_type" not in columns:
+        con.execute(
+            "ALTER TABLE events ADD COLUMN excuse_event_type TEXT NOT NULL DEFAULT 'standard'"
+        )
     con.execute("""CREATE TABLE IF NOT EXISTS event_required(
         event INTEGER NOT NULL REFERENCES events(id), person TEXT NOT NULL,
         PRIMARY KEY(event, person))""")
@@ -152,6 +159,13 @@ def calendar():
 @app.get("/attendance")
 def attendance():
     return display("attendance")
+
+
+@app.get("/attendance-example")
+def attendance_example():
+    return render_template(
+        "attendance_example.html", page="attendance_example", people=people
+    )
 
 
 @app.get("/meeting/<int:event>")
@@ -241,15 +255,7 @@ def display(page, event=None):
                     url_for("meeting", event=unanswered[0]["id"]),
                 )
             )
-        motion = (
-            db()
-            .execute(
-                """SELECT m.id,m.title FROM motions m WHERE m.closed IS NULL AND NOT EXISTS
-            (SELECT 1 FROM motion_votes v WHERE v.motion=m.id AND v.person=?) ORDER BY m.id DESC LIMIT 1""",
-                (g.person,),
-            )
-            .fetchone()
-        )
+        motion = next_open_vote(db(), g.person)
         if motion:
             actions.append(
                 (
@@ -257,6 +263,16 @@ def display(page, event=None):
                     "Vote on a chapter motion",
                     motion["title"],
                     url_for("votes", _anchor=f"motion-{motion['id']}"),
+                )
+            )
+        upcoming_vote = next_motion_notice(db(), g.person)
+        if upcoming_vote:
+            actions.append(
+                (
+                    "calendar-days",
+                    "Upcoming chapter vote",
+                    upcoming_vote["title"],
+                    url_for("votes", _anchor=f"motion-{upcoming_vote['id']}"),
                 )
             )
         officer_tasks = (
@@ -359,6 +375,19 @@ def display(page, event=None):
     )
     return render_template(
         "hub.html",
+        can_view_committee_report=bool(
+            selected
+            and selected["attendance_category"] == "committee"
+            and (
+                g.person in ("maya", "jordan")
+                or db()
+                .execute(
+                    "SELECT 1 FROM committee_reports WHERE event=? AND head=?",
+                    (event, g.person),
+                )
+                .fetchone()
+            )
+        ),
         alerts=alerts,
         attendance_term=selected_term,
         attendance_terms=terms,
@@ -393,6 +422,11 @@ def switch():
     if person not in people:
         abort(400)
     session["person"] = person
+    if person == "jamie":
+        with db() as con:
+            con.execute("BEGIN IMMEDIATE")
+            seed_warning_member(con, datetime.now(zone))
+        return redirect(url_for("attendance"))
     event = request.form.get("event", type=int)
     page = request.form.get("page")
     if page == "officers" and people[person][1] != "Member":
@@ -417,9 +451,12 @@ def switch():
     return redirect(url_for("meeting", event=event) if event else url_for(page))
 
 
-def classification_from_form(starts):
+def classification_from_form(starts, previous_event_type="standard"):
     category = request.form.get("attendance_category", "").strip() or None
     if category not in LIMITS and category not in (None, "optional"):
+        abort(400)
+    event_type = request.form.get("excuse_event_type", previous_event_type)
+    if event_type not in EXCUSE_EVENT_TYPES:
         abort(400)
     term = request.form.get("academic_term", "").strip() or current_term(starts)
     if not re.fullmatch(r"(Spring|Summer|Fall) [0-9]{4}", term):
@@ -437,7 +474,7 @@ def classification_from_form(starts):
         abort(400)
     if not required.issubset(people):
         abort(400)
-    return category, term, required
+    return category, term, required, event_type
 
 
 def save_required_members(con, event, members):
@@ -454,15 +491,17 @@ def classify_meeting(event):
         abort(403)
     with db() as con:
         con.execute("BEGIN IMMEDIATE")
-        row = con.execute("SELECT starts FROM events WHERE id=?", (event,)).fetchone()
+        row = con.execute(
+            "SELECT starts,excuse_event_type FROM events WHERE id=?", (event,)
+        ).fetchone()
         if not row:
             abort(404)
-        category, term, required = classification_from_form(
-            datetime.fromisoformat(row["starts"])
+        category, term, required, event_type = classification_from_form(
+            datetime.fromisoformat(row["starts"]), row["excuse_event_type"]
         )
         con.execute(
-            "UPDATE events SET attendance_category=?,academic_term=? WHERE id=?",
-            (category, term, event),
+            "UPDATE events SET attendance_category=?,academic_term=?,excuse_event_type=? WHERE id=?",
+            (category, term, event_type, event),
         )
         save_required_members(con, event, required)
     flash("Attendance classification saved.")
@@ -482,12 +521,12 @@ def publish():
         abort(400)
     if not all(0 < len(v) <= 100 for v in (title, place)):
         abort(400)
-    category, term, required = classification_from_form(start)
+    category, term, required, event_type = classification_from_form(start)
     with db() as con:
         event = con.execute(
-            """INSERT INTO events(title,place,starts,author,attendance_category,academic_term)
-               VALUES(?,?,?,?,?,?)""",
-            (title, place, starts, g.person, category, term),
+            """INSERT INTO events(title,place,starts,author,attendance_category,academic_term,excuse_event_type)
+               VALUES(?,?,?,?,?,?,?)""",
+            (title, place, starts, g.person, category, term, event_type),
         ).lastrowid
         save_required_members(con, event, required)
     flash("Meeting published to the chapter calendar.")
@@ -564,6 +603,7 @@ register_ballots(app, db, people)
 register_progress(app, db, people)
 register_minutes(app, db, people)
 register_transitions(app, db, people)
+register_bylaw_agenda(app, db, people)
 
 
 @app.post("/meeting/<int:event>/cancel")

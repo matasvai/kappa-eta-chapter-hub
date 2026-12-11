@@ -1,6 +1,6 @@
 """Service-hour and meeting-excuse workflows for the chapter pilot."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import sqlite3
 from uuid import uuid4
@@ -12,9 +12,44 @@ from flask import abort, flash, g, redirect, render_template, request, url_for
 EASTERN = ZoneInfo("America/New_York")
 REVIEWER = {"service": "riley", "excuse": "maya"}
 ENDPOINT = {"service": "service", "excuse": "excuses"}
+EXCUSE_EVENT_TYPES = {
+    "standard": "Standard event · 24 hours",
+    "retreat": "Brotherhood retreat · one week",
+    "signature_philanthropy": "Signature philanthropy event · one week",
+}
+
+
+def excuse_window(event, now=None):
+    """Apply Article V §1.2.2 in the chapter's Eastern time zone."""
+    starts = datetime.fromisoformat(event["starts"])
+    if starts.tzinfo is None:
+        starts = starts.replace(tzinfo=EASTERN)
+    if event["excuse_event_type"] in ("retreat", "signature_philanthropy"):
+        deadline = starts.astimezone(EASTERN) - timedelta(weeks=1)
+        label = "one week before"
+    else:
+        deadline = (starts.astimezone(timezone.utc) - timedelta(hours=24)).astimezone(EASTERN)
+        label = "24 hours before"
+    late = (now or datetime.now(EASTERN)).astimezone(timezone.utc) > deadline.astimezone(timezone.utc)
+    stamp = deadline.strftime("%b %-d, %Y at %-I:%M %p %Z")
+    message = f"Excuse due {stamp} ({label})."
+    if late:
+        message = f"Deadline passed · {stamp} ({label}). You can still submit for review."
+    return {"deadline": deadline, "label": label, "late": late, "message": message}
+
+
+def receipt_timing(entry):
+    if not entry["excuse_due_at"]:
+        return "Deadline unavailable for this earlier request"
+    submitted = datetime.fromisoformat(entry["submitted_at"])
+    deadline = datetime.fromisoformat(entry["excuse_due_at"])
+    return "Submitted late" if submitted > deadline else "Submitted on time"
 
 
 def register_requests(app, db, people):
+    app.jinja_env.globals.update(
+        excuse_event_types=EXCUSE_EVENT_TYPES, excuse_window=excuse_window, receipt_timing=receipt_timing
+    )
     with app.app_context():
         db().executescript("""
             CREATE TABLE IF NOT EXISTS chapter_requests(
@@ -39,6 +74,11 @@ def register_requests(app, db, people):
               ON chapter_requests(person,event)
               WHERE kind='excuse' AND status IN ('Pending','Approved');
         """)
+        with db() as con:
+            con.execute("BEGIN IMMEDIATE")
+            columns = {row[1] for row in con.execute("PRAGMA table_info(chapter_requests)")}
+            if "excuse_due_at" not in columns:
+                con.execute("ALTER TABLE chapter_requests ADD COLUMN excuse_due_at TEXT")
 
     def records(kind, condition, values):
         return db().execute(f"""
@@ -88,10 +128,7 @@ def register_requests(app, db, people):
 
     @app.post("/excuses")
     def submit_excuse():
-        event = request.form.get("event", type=int)
-        if not db().execute("SELECT 1 FROM events WHERE id=? AND cancelled_at IS NULL", (event,)).fetchone():
-            return show("excuse", "Choose a meeting on the chapter calendar."), 422
-        return submit("excuse", event=event)
+        return submit("excuse", event=request.form.get("event", type=int))
 
     def submit(kind, event=None, title=None, minutes=None, service_date=None):
         details = request.form.get("details","").strip()
@@ -102,10 +139,21 @@ def register_requests(app, db, people):
             abort(400)
         try:
             with db() as con:
+                con.execute("BEGIN IMMEDIATE")
+                now = datetime.now(EASTERN)
+                deadline = None
+                if kind == "excuse":
+                    meeting = con.execute(
+                        "SELECT starts,excuse_event_type FROM events WHERE id=? AND cancelled_at IS NULL",
+                        (event,),
+                    ).fetchone()
+                    if not meeting:
+                        return show(kind, "Choose a meeting on the chapter calendar."), 422
+                    deadline = excuse_window(meeting, now)["deadline"].isoformat()
                 con.execute("""INSERT INTO chapter_requests
-                    (kind,person,event,title,minutes,service_date,details,submitted_at,submission_key)
-                    VALUES(?,?,?,?,?,?,?,?,?)""",
-                    (kind,g.person,event,title,minutes,service_date,details,datetime.now(EASTERN).isoformat(),key))
+                    (kind,person,event,title,minutes,service_date,details,submitted_at,submission_key,excuse_due_at)
+                    VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (kind,g.person,event,title,minutes,service_date,details,now.isoformat(),key,deadline))
             flash("Service entry submitted for review." if kind=="service" else "Excuse sent to the Secretary.")
         except sqlite3.IntegrityError:
             # A retried submission or a second open excuse for this meeting.

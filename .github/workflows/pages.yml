@@ -24,6 +24,10 @@ jobs:
           python -m pip install -r requirements.txt
           python tests/test_chapter.py
           python -m unittest discover -s tests -p test_attendance_policy.py
+          python tests/test_warning_member.py
+          python tests/test_excuse_deadlines.py
+          python tests/test_bylaw_agenda.py
+          python tests/test_formal_motions.py
       - name: Build the interactive site
         run: python scripts/build_pages.py _site
       - uses: actions/configure-pages@v5

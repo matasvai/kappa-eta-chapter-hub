@@ -12,6 +12,13 @@
       {% endfor %}
     </select>
   </label>
+  <label>Excuse notice period
+    <select name="excuse_event_type">
+      {% for key, description in excuse_event_types.items() %}
+      <option value="{{key}}" {% if event and event.excuse_event_type==key %}selected{% endif %}>{{description}}</option>
+      {% endfor %}
+    </select>
+  </label>
   <label>Academic semester
     <input name="academic_term" maxlength="11" placeholder="Use event date" value="{{event.academic_term or '' if event else ''}}"
       pattern="(Spring|Summer|Fall) [0-9]{4}" title="Enter a semester such as Fall 2026, or leave blank to use the event date.">

@@ -6,6 +6,12 @@ Try a chapter vote, send the decision to an officer, and follow it through a han
 
 GitHub Pages runs the demo in your browser with fictional records. Your changes are private to that browser. Share the link to give someone their own copy of the walkthrough.
 
+## Try the bylaw warnings
+
+[Open Jamie Parker’s attendance demo](https://matasvai.github.io/kappa-eta-chapter-hub/?route=%2Fattendance-example) and select **Open Jamie’s attendance**. The three warnings cover different meeting types. Expand **Show counted events** on any warning to inspect the record. You can also select Jamie from the account menu. If you switch to Maya Chen (Secretary) and correct a mark, Jamie sees the updated warning when you return.
+
+From Jamie’s account, open **Scholarship** to see the private warning for a fictional cumulative GPA below 2.50. Choose **Excuses** in the Hub to check an event’s filing deadline. As Riley Brooks, open **Meeting obligations** to see the overdue pantry committee report and send attendance to the Secretary. As Jordan Ellis (President), open **Voting** to post notice for a formal electronic motion.
+
 ![Chapter Hub overview](evidence/redesign/live-overview.png)
 
 ## Try a chapter decision

@@ -7,16 +7,21 @@
   {{status(r.status, r.status == 'Pending')}}
   <p>{% if full_name %}{{people[r.person][0]}} · {% endif %}{% if service_page %}{{'%g'|format(r.minutes / 60)}} hours · {{r.service_date|date('%b %-d, %Y')}}{% else %}{{r.meeting_time|date('%b %-d, %Y · %-I:%M %p')}} ET{% endif %}</p>
   <p>{{r.details}}</p>
+  {% if not service_page %}
+  {% set timing = receipt_timing(r) %}
+  {{status(timing, timing == 'Submitted late')}}
+  <p><small>Received {{r.submitted_at|date('%b %-d, %Y · %-I:%M %p')}} ET{% if r.excuse_due_at %}<br>Due {{r.excuse_due_at|date('%b %-d, %Y · %-I:%M %p')}} ET{% endif %}</small></p>
+  {% endif %}
   {% if review %}
   <div class="editor"><form method="post" action="{{url_for('review_service' if service_page else 'review_excuse', entry=r.id)}}">
     {{token()}}<label>Review note (required to decline)<input name="note" maxlength="300"></label>
-    <button class="btn primary" name="decision" value="Approved">Approve</button>
-    <button class="btn" name="decision" value="Declined">Decline</button>
+    <button class="btn primary" name="decision" value="Approved">{{'Approve' if service_page else 'Record approval'}}</button>
+    <button class="btn" name="decision" value="Declined">{{'Decline' if service_page else 'Record decline'}}</button>
   </form></div>
   {% elif r.reviewed_by %}
   <small>{{people[r.reviewed_by][0]}} reviewed {{r.reviewed_at|date('%b %-d, %Y · %-I:%M %p')}} ET</small>
   {% if r.review_note %}<p>{{r.review_note}}</p>{% endif %}
-  {% else %}<small>Submitted {{r.submitted_at|date('%b %-d, %Y · %-I:%M %p')}} ET</small>{% endif %}
+  {% elif service_page %}<small>Submitted {{r.submitted_at|date('%b %-d, %Y · %-I:%M %p')}} ET</small>{% endif %}
 </article>
 {% endmacro %}
 {% block content %}
@@ -26,6 +31,7 @@
 <div class="stack">
 {% if officer %}
 <section class="panel"><div class="panelhead"><h2>Awaiting your review</h2>{{status(queue|length|string ~ ' pending', queue|length > 0)}}</div>
+{% if not service_page and queue %}<p class="bodycopy">Record the Judicial Committee’s decision for each request.</p>{% endif %}
 {% for r in queue %}{{entry(r, true, true)}}{% else %}<p class="bodycopy">All caught up.</p>{% endfor %}
 </section>
 {% endif %}
@@ -38,9 +44,21 @@
   <label>Date of service<input type="date" name="service_date" max="{{today}}" required value="{{request.form.get('service_date',today.isoformat())}}"></label>
   <label>Hours worked<input type="number" name="hours" min="0.05" max="24" step="0.05" inputmode="decimal" required value="{{request.form.get('hours','')}}"></label>
   {% else %}
-  <label>Meeting<select name="event" required><option value="">Choose a meeting</option>
-  {% for meeting in meetings %}<option value="{{meeting.id}}" {{'selected' if selected == meeting.id}}>{{meeting.title}} · {{meeting.starts|date('%b %-d, %Y · %-I:%M %p')}}</option>{% endfor %}
+  {% set deadline = namespace(message='') %}
+  <label>Meeting<select name="event" id="excuse-event" aria-describedby="excuse-deadline" required><option value="">Choose a meeting</option>
+  {% for meeting in meetings %}
+    {% set message = excuse_window(meeting).message %}
+    {% if selected == meeting.id %}{% set deadline.message = message %}{% endif %}
+    <option value="{{meeting.id}}" data-deadline="{{message}}" {{'selected' if selected == meeting.id}}>{{meeting.title}} · {{meeting.starts|date('%b %-d, %Y · %-I:%M %p')}}</option>
+  {% endfor %}
   </select></label>
+  <small id="excuse-deadline" aria-live="polite">{{deadline.message}}</small>
+  <script>
+    const excuseEvent = document.getElementById('excuse-event');
+    excuseEvent.addEventListener('change', () => {
+      document.getElementById('excuse-deadline').textContent = excuseEvent.selectedOptions[0]?.dataset.deadline || '';
+    });
+  </script>
   {% endif %}
   <label>{{'What did you do?' if service_page else 'Reason for the request'}}<textarea name="details" rows="3" required maxlength="600">{{request.form.get('details','')}}</textarea></label>
   <button class="btn primary" type="submit">{{'Submit hours' if service_page else 'Send request'}}</button>
@@ -51,7 +69,7 @@
 </div>
 <div class="stack">
 <section class="panel"><div class="panelhead"><h2>{{'Your approved hours' if service_page else 'How excuses affect roll'}}</h2></div>
-<div class="bodycopy">{% if service_page %}<strong>{{'%g'|format(approved_minutes / 60)}} hours</strong><p>The Social Service officer reviews each entry.</p>{% else %}<p>The Judicial Committee approves absences. When the Secretary records an approval, an absent or unmarked entry changes to Excused. Present and Late marks stay on the roll.</p>{% endif %}</div></section>
+<div class="bodycopy">{% if service_page %}<strong>{{'%g'|format(approved_minutes / 60)}} hours</strong><p>The Social Service officer reviews each entry.</p>{% else %}<p>Send a written excuse to the Secretary at least 24 hours before the event. The brotherhood retreat and signature philanthropy event require one week’s notice. <small>Article V §1.2.2</small></p><p>The Judicial Committee approves absences. When the Secretary records an approval, an absent or unmarked entry changes to Excused. Present and Late marks stay on the roll.</p>{% endif %}</div></section>
 <section class="panel"><div class="panelhead"><h2>{{'Your service entries' if service_page else 'Your excuse requests'}}</h2></div>
 {% for r in mine %}{{entry(r)}}{% else %}<p class="bodycopy">You have no {{'service entries' if service_page else 'excuse requests'}} yet.</p>{% endfor %}</section>
 </div></div>

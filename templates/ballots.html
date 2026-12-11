@@ -1,34 +1,60 @@
 {% extends 'base.html' %}
 {% from 'components.html' import icon, token, status with context %}
 {% set is_president=people[g.person][1]=='President' %}
+{% set formal_request=request.form.get('mode')=='formal' %}
+{% set publish_error=error and request.endpoint=='votes' %}
 {% block title %}Chapter votes{% endblock %}
 {% block content %}
 <style>
 .vote-option{display:flex;align-items:center;gap:12px;border:1px solid var(--ts-border);padding:12px;margin:8px 0;min-height:46px;cursor:pointer;overflow-wrap:anywhere}
-.vote-option input[type=radio]{margin:0;flex:none;width:18px;height:18px}.vote-option:has(:checked){border-color:var(--ts-accent);background:var(--selected)}
+.vote-option input:is([type=radio],[type=checkbox]),.verify-roster input{margin:0;flex:none;width:18px;height:18px}.vote-option:has(:checked){border-color:var(--ts-accent);background:var(--selected)}
+.vote-roster{border:0;padding:0;margin:16px 0}.vote-roster>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:6px 10px}.vote-roster .vote-option{margin:0}.verify-roster{display:flex;gap:10px;align-items:center;margin-bottom:16px}
 .motion-results,.panel[id^=motion-] h2{overflow-wrap:anywhere}.vote-totals{margin:20px 0}.vote-totals>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;margin:14px 0}.vote-totals dd{font:13px var(--mono);margin:0}
 .vote-totals .bar{grid-column:1/-1;line-height:0}.vote-totals meter{width:100%;height:5px;appearance:none;border:0;background:var(--selected)}.vote-totals meter::-webkit-meter-bar{background:var(--selected);border:0;border-radius:0;height:5px}.vote-totals meter::-webkit-meter-optimum-value{background:var(--ts-accent);border-radius:0}.vote-totals meter::-moz-meter-bar{background:var(--ts-accent)}
 </style>
 <div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Chapter business</div><h1>Chapter votes</h1></div></div>
 <div class="stack">
 {% if is_president %}
-<details class="panel editor" {% if error and request.endpoint=='votes' %}open{% endif %}>
-<summary>{{icon('clipboard-list')}}Publish a motion{{icon('chevron-down')}}</summary>
+<details class="panel editor" {% if publish_error and not formal_request %}open{% endif %}>
+<summary>{{icon('clipboard-list')}}Start an informal poll{{icon('chevron-down')}}</summary>
 <form action="{{url_for('votes')}}" method="post">
 {{token()}}<input type="hidden" name="form_id" value="{{form_id}}">
-{% if error and request.endpoint=='votes' %}<p role="alert" class="notice">{{error}}</p>{% endif %}
-<label>Motion or question<input name="title" maxlength="160" required value="{{request.form.get('title','')}}"></label>
+{% if publish_error and not formal_request %}<p role="alert" class="notice">{{error}}</p>{% endif %}
+<label>Poll question<input name="title" maxlength="160" required value="{{request.form.get('title','') if not formal_request else ''}}"></label>
 <label>Choices <small>(one per line)</small><textarea name="options" rows="4" required>{{request.form.get('options','')}}</textarea></label>
-<button class="btn primary">Publish motion</button>
+<button class="btn primary">Publish poll</button>
+</form></details>
+<details class="panel editor" {% if publish_error and formal_request %}open{% endif %}>
+<summary>{{icon('clipboard-list')}}Schedule a formal electronic motion{{icon('chevron-down')}}</summary>
+<form action="{{url_for('votes')}}" method="post">
+{{token()}}<input type="hidden" name="mode" value="formal"><input type="hidden" name="form_id" value="{{formal_form_id}}">
+{% if publish_error and formal_request %}<p role="alert" class="notice">{{error}}</p>{% endif %}
+<p>Use this ballot for business decided by a simple majority under Article VI §8. Publishing posts notice on this page. Voting opens 24 hours later and must remain open for at least 24 hours.</p>
+<label>Motion to approve<input name="title" maxlength="160" required value="{{request.form.get('title','') if formal_request else ''}}" placeholder="State the proposal members will vote yes or no on"></label>
+<fieldset class="vote-roster"><legend>Members in good standing</legend>
+<p>Select every eligible member. This list sets the number of yes votes needed to pass and is fixed when you publish.</p>
+<div>{% for key, person in people.items() %}<label class="vote-option"><input type="checkbox" name="eligible" value="{{key}}" {% if key in request.form.getlist('eligible') %}checked{% endif %}>{{person[0]}}</label>{% endfor %}</div>
+</fieldset>
+<label class="verify-roster"><input type="checkbox" name="confirmed" value="yes" required {% if request.form.get('confirmed')=='yes' %}checked{% endif %}>I confirm this list includes all members in good standing and only those members.</label>
+<button class="btn primary">Publish notice</button>
 </form></details>
 {% endif %}
 {% for motion in motions %}
 <section class="panel" id="motion-{{motion.id}}">
-<div class="panelhead"><h2>{{motion.title}}</h2>{{status('Closed' if motion.closed else 'Open', not motion.closed)}}</div>
+<div class="panelhead"><div><small>{{'Formal electronic motion · Article VI §8' if motion.opens_at else 'Informal poll'}}</small><h2>{{motion.title}}</h2></div>{{status('Closed' if motion.closed else 'Notice period' if motion.in_notice else 'Open', not motion.closed and not motion.in_notice)}}</div>
+{% if motion.opens_at %}
+<div class="bodycopy">
+<p>Passage requires {{motion.required_yes}} yes {{'vote' if motion.required_yes==1 else 'votes'}} from {{motion.electorate_size}} {{'member' if motion.electorate_size==1 else 'members'}} in good standing.</p>
+{% if not motion.closed %}
+<p>Voting opens {{motion.opens_at_local}}.<br>Earliest close {{motion.earliest_close_local}}.</p>
+{% if not motion.eligible %}<small>You are not on the voting roster for this motion. Contact the President with questions.</small>{% endif %}
+{% endif %}
+</div>{% endif %}
 {% if motion.closed %}
 <div class="bodycopy motion-results">
 <strong>Final results · {{motion.total}} {{'vote' if motion.total==1 else 'votes'}}</strong>
-{% if not motion.total %}<p>No votes were cast before this motion closed.</p>
+{% if motion.opens_at %}<p><b>{{'Motion passed' if motion.options[0]['count'] >= motion.required_yes else 'Motion did not pass'}}</b> · {{motion.options[0]['count']}} yes of {{motion.required_yes}} required.</p>
+{% elif not motion.total %}<p>No votes were cast before this motion closed.</p>
 {% elif motion.leaders|length==1 %}<p>Most votes · <b>{{motion.leaders[0]}}</b></p>
 {% else %}<p>Tied for most votes · <b>{{motion.leaders|join(' / ')}}</b></p>{% endif %}
 <dl class="vote-totals">{% for option in motion.options %}
@@ -39,6 +65,7 @@
 {% if is_president %}<p><a class="btn primary" href="/officers?motion={{motion.id}}#new-task">Assign follow-up {{icon('arrow-right')}}</a></p>{% endif %}
 </div>
 {% else %}
+{% if not motion.opens_at or (motion.eligible and not motion.in_notice) %}
 <form class="bodycopy" action="{{url_for('cast_vote',motion=motion.id)}}" method="post">
 {{token()}}
 <fieldset style="border:0;padding:0;margin:0 0 12px"><legend style="margin-bottom:12px">{{'Your saved choice' if motion.choice else 'Choose one option'}}</legend>
@@ -47,8 +74,8 @@
 <label class="vote-option"><input type="radio" name="option" value="{{option.position}}" required {% if motion.choice==option.position %}checked{% endif %}> {{option.label}}</label>
 {% endfor %}</fieldset>
 <button class="btn primary">{{'Update vote' if motion.choice else 'Cast vote'}}</button>
-</form>
-{% if is_president %}<details class="editor"><summary>Close voting{{icon('chevron-down')}}</summary>
+</form>{% endif %}
+{% if is_president and (not motion.opens_at or motion.can_close) %}<details class="editor"><summary>Close voting{{icon('chevron-down')}}</summary>
 <form method="post" action="{{url_for('close_vote',motion=motion.id)}}">{{token()}}
 <p>Closing voting locks all choices and publishes the final totals.</p><button class="btn secondary">Close and show results</button></form></details>{% endif %}
 {% endif %}</section>

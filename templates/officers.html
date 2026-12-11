@@ -27,7 +27,7 @@
 </div>
 <div class="stack">
 <section class="panel"><div class="panelhead"><h2>Your officer tools</h2></div>
-<div class="bodycopy">
+<div class="bodycopy"><p><a class="textlink" href="/meeting-obligations">Meeting obligations {{icon('arrow-right')}}</a>{% if overdue_reports %} · {{overdue_reports}} overdue {{'report' if overdue_reports==1 else 'reports'}}{% endif %}{% if new_reports %} · {{new_reports}} awaiting receipt{% endif %}</p>
 {% if g.person=='maya' %}<p><a class="textlink" href="/excuses">Excuse requests {{icon('arrow-right')}}</a> · {{count}} pending</p><p><a class="textlink" href="/calendar">Take or correct roll {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/minutes">Meeting minutes {{icon('arrow-right')}}</a></p>
 {% elif g.person=='riley' %}<p><a class="textlink" href="/service">Service entries {{icon('arrow-right')}}</a> · {{count}} pending</p>
 {% elif g.person=='jordan' %}<p><a class="textlink" href="/calendar#publish">Publish a meeting {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/board">Chapter board {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/votes">Chapter votes {{icon('arrow-right')}}</a></p>
