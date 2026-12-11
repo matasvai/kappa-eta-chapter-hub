@@ -19,10 +19,10 @@
 <section class="panel editor"><div class="panelhead"><h2>{{'Edit minutes' if latest else 'Record minutes'}}</h2>{% if latest %}{{status(latest.state,latest.state=='Draft')}}{% endif %}</div>
 <form method="post" enctype="multipart/form-data" action="{{url_for('save_minutes',event=selected.id)}}">{{token()}}
 <input type="hidden" name="revision" value="{{submitted_revision if submitted_revision is not none else (latest.revision if latest else 0)}}">
-<label>Meeting notes<textarea maxlength="6000" rows="10" name="body" aria-describedby="minutes-visibility">{{edited_body if edited_body is not none else (latest.body if latest else '')}}</textarea></label>
 <label>Attach PDF <small>(optional, up to 1 MB)</small><input type="file" name="pdf" accept=".pdf,application/pdf"></label>
 <p role="alert" data-upload-error hidden>The file could not be read. Select the PDF and try again.</p>
 {% if latest and latest.pdf_name %}<div>{{pdf_link(latest)}}<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="remove_pdf" value="yes" style="width:auto"> Remove this PDF from the next version</label></div>{% endif %}
+<label>Meeting notes<textarea maxlength="6000" rows="7" name="body" aria-describedby="minutes-visibility">{{edited_body if edited_body is not none else (latest.body if latest else '')}}</textarea></label>
 <small id="minutes-visibility">Add notes, a PDF, or both. The Secretary can see drafts. Published versions are available to chapter members.</small>
 <div><button class="btn" name="state" value="Draft">Save draft</button> <button class="btn primary" name="state" value="Published">Publish minutes</button></div></form></section>
 {% endif %}
