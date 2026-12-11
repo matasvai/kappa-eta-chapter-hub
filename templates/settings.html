@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from 'components.html' import icon, token with context %}
+{% block head_script %}{% include "appearance_script.html" %}{% endblock %}
 {% block content %}
 <div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>{{ accounts[g.person][0] }}</div><h1>Settings</h1></div></div>
 <div class="stack">
@@ -40,5 +41,4 @@
     <div class="bodycopy"><p>Notification preferences and chapter defaults will go here when shared sign-in and reminders are connected.</p></div>
   </section>
 </div>
-<script src="/static/appearance.js" defer></script>
 {% endblock %}
