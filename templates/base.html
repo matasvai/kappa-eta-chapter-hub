@@ -19,7 +19,7 @@
 ] %}
 {% for group,items in navgroups %}<div class="rail-label">{{group}}</div>
 {% for key,url,label,glyph in items %}
-<a class="{{'active' if page==key or (page=='meeting' and key=='calendar')}}" {% if page==key %}aria-current="page"{% endif %} href="{{url}}" {% if key=='dues' %}target="_blank" rel="noopener noreferrer" aria-label="Dues ledger in ATO Portal (opens in a new tab)"{% endif %}>{{icon(glyph)}}<span>{{label}}</span>{% if key in ('scholarship','dues') %}{{icon('arrow-up-right')}}{% endif %}</a>
+<a class="{{'active' if page==key or (page=='meeting' and key=='calendar')}}" {% if page==key %}aria-current="page"{% endif %} href="{{url}}" {% if key=='dues' %}target="_top" rel="noopener noreferrer" aria-label="Dues ledger in ATO Portal"{% endif %}>{{icon(glyph)}}<span>{{label}}</span>{% if key in ('scholarship','dues') %}{{icon('arrow-up-right')}}{% endif %}</a>
 {% endfor %}{% endfor %}
 
 </nav>

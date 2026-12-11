@@ -31,7 +31,7 @@
 {% if g.person=='maya' %}<p><a class="textlink" href="/excuses">Excuse requests {{icon('arrow-right')}}</a> · {{count}} pending</p><p><a class="textlink" href="/calendar">Take or correct roll {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/minutes">Meeting minutes {{icon('arrow-right')}}</a></p>
 {% elif g.person=='riley' %}<p><a class="textlink" href="/service">Service entries {{icon('arrow-right')}}</a> · {{count}} pending</p>
 {% elif g.person=='jordan' %}<p><a class="textlink" href="/calendar#publish">Publish a meeting {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/board">Chapter board {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/votes">Chapter votes {{icon('arrow-right')}}</a></p>
-{% elif g.person=='lee' %}<p><a class='textlink' href='{{config.ATO_PORTAL_URL}}' target='_blank' rel='noopener noreferrer'>View dues in ATO Portal {{icon('arrow-up-right')}}</a></p>
+{% elif g.person=='lee' %}<p><a class='textlink' href='{{config.ATO_PORTAL_URL}}' target='_top' rel='noopener noreferrer'>View dues in ATO Portal {{icon('arrow-up-right')}}</a></p>
 {% elif g.person=='taylor' %}<p><a class="textlink" href="/demo/index.html?account=chair#overview">Scholarship review {{icon('arrow-right')}}</a></p>
 {% elif g.person=='casey' %}<p><a class="textlink" href="/progress">Points and goals {{icon('arrow-right')}}</a></p>{% endif %}
 </div></section>

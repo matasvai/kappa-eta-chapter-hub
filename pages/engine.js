@@ -79,7 +79,7 @@ async function start() {
       packages: ["sqlite3", "markupsafe", "tzdata", "ssl", "hashlib"],
     }),
     openStore(),
-    fetch(new URL("application.zip", runtimeURL)).then(response => {
+    fetch(new URL("application.zip", runtimeURL), { cache: "no-cache" }).then(response => {
       if (!response.ok) throw new Error("Could not load the chapter application.");
       return response.arrayBuffer();
     }),
