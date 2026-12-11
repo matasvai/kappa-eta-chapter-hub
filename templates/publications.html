@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token with context %}
+{% block title %}Community publishing{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/community.css">
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Officer tools</div><h1>Community publishing</h1></div>
+  <a class="btn secondary" href="{{url_for('public_site')}}">Open public site {{icon('arrow-up-right')}}</a>
+</div>
+<div class="columns">
+  <div class="stack">
+    {% for kind,label,button in [('newsletter','Publish a newsletter','Publish newsletter'),('event','Post a calendar event','Publish event')] %}
+      {% set retry = error and request.form.get('kind')==kind %}
+      <details class="panel editor" {% if retry %}open{% endif %}>
+        <summary>{{icon('clipboard-list')}}{{label}}{{icon('chevron-down')}}</summary>
+        <form action="{{url_for('publications')}}" method="post">
+          {{token()}}
+          <input type="hidden" name="kind" value="{{kind}}">
+          <input type="hidden" name="form_key" value="{{form_keys[kind]}}">
+          {% if retry %}<p role="alert" class="notice">{{error}}</p>{% endif %}
+          <label>Audience
+            <select name="audience" required>
+              <option value="">Choose who can see this</option>
+              {% for value,audience in audiences.items() %}<option value="{{value}}" {% if retry and request.form.get('audience')==value %}selected{% endif %}>{{audience}}</option>{% endfor %}
+            </select>
+          </label>
+          <label>{{'Event title' if kind=='event' else 'Issue title'}}<input name="title" maxlength="100" value="{{request.form.get('title','') if retry else ''}}" required></label>
+          {% if kind=='event' %}
+            <label>Start time (Eastern)<input type="datetime-local" name="starts" value="{{request.form.get('starts','') if retry else ''}}" required></label>
+            <label>Location<input name="place" maxlength="120" value="{{request.form.get('place','') if retry else ''}}" required></label>
+          {% endif %}
+          <label>{{'Event description' if kind=='event' else 'Newsletter text'}}<textarea name="body" rows="5" maxlength="3000" required>{{request.form.get('body','') if retry else ''}}</textarea></label>
+          <label class="community-check"><input type="checkbox" name="confirmed" value="yes" {% if retry and request.form.get('confirmed')=='yes' %}checked{% endif %} required>I confirm this content is approved for the selected audience.</label>
+          <button class="btn primary">{{button}}</button>
+        </form>
+      </details>
+    {% endfor %}
+    <section class="panel">
+      <div class="panelhead"><h2>Published items</h2></div>
+      {% for item in items %}
+        <article class="bodycopy community-published-item">
+          <h3>{{item.title}}</h3>
+          <p class="community-meta">{{audiences[item.audience]}} · {{'Calendar event' if item.kind=='event' else 'Newsletter'}}{% if item.kind=='event' %} · {{item.starts|date('%b %-d, %Y · %-I:%M %p')}} ET · {{item.going}} alumni going{% endif %}</p>
+          <form action="{{url_for('remove_publication',kind=item.kind,item=item.id)}}" method="post">
+            {{token()}}<button class="btn secondary" aria-label="Withdraw {{item.title}}">Withdraw publication</button>
+          </form>
+        </article>
+      {% else %}<p class="empty">No published items.</p>{% endfor %}
+    </section>
+  </div>
+  <div class="stack">
+    <section class="panel">
+      <div class="panelhead"><h2>Alumni interests</h2>{{icon('users')}}</div>
+      {% for row in alumni_interest %}
+        <div class="feed"><div><strong>{{alumni[row.person][0]}}</strong><p>{{interests[row.interest]}}</p></div></div>
+      {% else %}<p class="empty">Alumni can share mentoring and volunteer interests from their workspace.</p>{% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

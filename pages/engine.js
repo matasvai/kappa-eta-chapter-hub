@@ -37,6 +37,7 @@ function transact(database, apply) {
 }
 
 const pythonBridge = `
+from base64 import b64encode
 import json
 import sys
 from http.cookies import SimpleCookie
@@ -64,7 +65,8 @@ def dispatch(method, path, body, cookie):
         "headers": headers,
         "location": response.headers.get("Location"),
         "contentType": response.content_type,
-        "body": response.get_data(as_text=True),
+        "body": (b64encode(response.get_data()).decode("ascii")
+                 if response.mimetype == "application/pdf" else response.get_data(as_text=True)),
         "cookie": cookie,
     })
 `;

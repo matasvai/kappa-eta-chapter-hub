@@ -1,0 +1,92 @@
+{% from 'components.html' import icon, datechip %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Kappa Eta at Florida Tech</title>
+  <link rel="icon" href="/static/chapter-icon-192.png">
+  <link rel="stylesheet" href="/static/hub.css">
+  <link rel="stylesheet" href="/static/community.css">
+</head>
+<body class="community-public">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="community-header">
+    <div class="community-width">
+      <a href="{{url_for('public_site')}}" class="community-brand"><img src="/static/chapter-icon-192.png" alt="" width="40" height="40"><span>Kappa Eta<small>Alpha Tau Omega</small></span></a>
+      <nav aria-label="Public navigation">
+        <a href="#calendar">Calendar</a>
+        <a href="#newsletter">Newsletter</a>
+        <a class="btn secondary" href="/login">Sign in</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="community-width">
+    <section class="community-hero">
+      <div class="community-intro">
+        <p class="eyebrow"><i class="rule"></i> Florida Institute of Technology</p>
+        <h1>Alpha Tau Omega<br>at Florida Tech</h1>
+        <p>See what the Kappa Eta chapter is working on and join us at an upcoming campus event.</p>
+        <a href="#calendar" class="btn primary">See public events {{icon('arrow-right')}}</a>
+      </div>
+      <img src="/static/campus.webp" alt="" width="1200" height="600">
+    </section>
+    <div class="community-content">
+      <section class="stack" id="calendar" aria-labelledby="calendar-heading">
+        <div class="community-section-heading">
+          <h2 id="calendar-heading">Public calendar</h2>
+          {% if upcoming %}<a class="textlink" href="{{url_for('public_calendar_download')}}">{{icon('calendar-plus')}} Download calendar</a>{% endif %}
+        </div>
+        <section class="panel month community-month" aria-labelledby="month-heading">
+          <div class="monthhead">
+            <h3 id="month-heading">{{month.strftime('%B %Y')}}</h3>
+            <div class="arrows">
+              <a href="{{url_for('public_site', month=previous, _anchor='calendar')}}" aria-label="Previous month">{{icon('chevron-left')}}</a>
+              <a href="{{url_for('public_site', month=following, _anchor='calendar')}}" aria-label="Next month">{{icon('chevron-right')}}</a>
+            </div>
+          </div>
+          <div class="dates">
+            {% for weekday in ['Su','Mo','Tu','We','Th','Fr','Sa'] %}<span class="dow">{{weekday}}</span>{% endfor %}
+            {% for week in weeks %}{% for day in week %}
+              {% set day_id = day.isoformat() %}
+              {% if day.month != month.month %}<span class="outside">{{day.day}}</span>
+              {% elif day_id in events_by_day %}<a class="day has-event {{'today' if day==today}}" href="#day-{{day_id}}" aria-label="{{day.strftime('%A, %B %-d')}} · {{events_by_day[day_id]|length}} public {{'event' if events_by_day[day_id]|length==1 else 'events'}}" {% if day==today %}aria-current="date"{% endif %}>{{day.day}}</a>
+              {% else %}<span class="day {{'today' if day==today}}" {% if day==today %}aria-current="date"{% endif %}>{{day.day}}</span>{% endif %}
+            {% endfor %}{% endfor %}
+          </div>
+          <div class="legend"><span><i class="todaykey"></i>Today</span><span><i class="eventkey"></i>Public event</span></div>
+        </section>
+        <section class="panel" aria-label="Events this month">
+          {% for day, events in events_by_day.items() %}
+            <div id="day-{{day}}">
+              {% for event in events %}
+                <article class="community-entry">
+                  {{datechip(event)}}
+                  <div>
+                    <h3>{{event.title}}</h3>
+                    <p class="community-meta">{{event.starts|date('%-I:%M %p')}} ET · {{event.place}}</p>
+                    <p class="community-description">{{event.body}}</p>
+                  </div>
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}<p class="empty">No public events are listed for this month.</p>{% endfor %}
+        </section>
+      </section>
+      <section id="newsletter" class="stack" aria-labelledby="newsletter-heading">
+        <div class="community-section-heading"><h2 id="newsletter-heading">Chapter newsletter</h2></div>
+        {% for letter in newsletters %}
+          <article class="panel community-letter" id="newsletter-{{letter.id}}">
+            <time class="community-meta" datetime="{{letter.published_at}}">{{letter.published_at|date('%b %-d, %Y')}}</time>
+            <h3>{{letter.title}}</h3>
+            <p class="community-description">{{letter.body}}</p>
+            <a class="textlink" href="#newsletter-{{letter.id}}">Link to this issue {{icon('arrow-up-right')}}</a>
+          </article>
+        {% else %}<p class="panel empty">The first issue is in the works.</p>{% endfor %}
+      </section>
+    </div>
+    <footer><span>Alpha Tau Omega · Kappa Eta · Florida Tech</span><span class="pilot">Demo · Sample events and newsletters</span></footer>
+  </main>
+</body>
+</html>

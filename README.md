@@ -6,6 +6,22 @@ Try a chapter vote, send the decision to an officer, and follow it through a han
 
 GitHub Pages runs the demo in your browser with fictional records. Your changes are private to that browser. Share the link to give someone their own copy of the walkthrough.
 
+## Secretary and community walkthroughs
+
+- [QR attendance walkthrough](https://matasvai.github.io/kappa-eta-chapter-hub/?route=%2Fqr-attendance). Open check-in as Maya, confirm as Alex, then return to the Secretary view to see the saved arrival. A real scan across two devices needs a shared server. On Pages, use the two views in one browser.
+- [Chapter sign-in demo](https://matasvai.github.io/kappa-eta-chapter-hub/?route=%2Flogin). Choose Maya for the attendance roster and PDF minutes. Choose Avery for the alumni calendar, RSVPs, and mentoring and volunteer interests.
+- [Public chapter site](https://matasvai.github.io/kappa-eta-chapter-hub/?route=%2Fpublic). Share this link with guests for the calendar and newsletter. Maya and Jordan use **Publications** to put an item on the public site or in the alumni workspace.
+- Open **Settings** for theme presets, primary and secondary colors, and term handoffs for eligible accounts.
+
+## Shared sign-in for a chapter pilot
+
+Use a separate HTTPS staging deployment with shared database storage. Keep the Pages link as the passwordless proof of concept. A shared deployment must replace the persona switch and fictional roster before real chapter records are entered.
+
+1. The chapter selects a sign-in provider and owns its project, sender address, and recovery access. With [Supabase Auth invitations](https://supabase.com/docs/guides/auth/users#inviting-users), a roster administrator can send invitations, require email verification, and allow the staging and live sign-in callback URLs. Disable self-service signup for internal accounts.
+2. Associate the provider's stable user ID with an approved roster entry in the shared database. Verify current members against the chapter roster and verify alumni against chapter records before inviting them. Use a personal address for alumni. Record officer assignments separately so a change of office revokes the former officer's access without rewriting their history.
+3. Check the verified account and current roster entry on every protected server request. Members get their own attendance and active chapter tools. The Secretary gets minutes and rolls, and the President and Secretary can publish community content. Alumni get the alumni dashboard, their own RSVPs, and opportunities. Guests get published public entries. Use [server-assigned roles](https://supabase.com/docs/guides/api/custom-claims-and-role-based-access-control-rbac) and private file storage for minutes. Require an active account before accepting a QR code, keep scan and roll writes on the server, and restrict them to the event roster where required.
+4. Check a guest, a member, a Secretary, an alumnus, and a revoked account on staging. Use two separately signed-in devices to confirm the Secretary sees a phone check-in on the roll. Verify published PDF access, backups, and ownership before onboarding the chapter.
+
 ## Try the bylaw warnings
 
 [Open Jamie Parker’s attendance demo](https://matasvai.github.io/kappa-eta-chapter-hub/?route=%2Fattendance-example) and select **Open Jamie’s attendance**. The three warnings cover different meeting types. Expand **Show counted events** on any warning to inspect the record. You can also select Jamie from the account menu. If you switch to Maya Chen (Secretary) and correct a mark, Jamie sees the updated warning when you return.

@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token, status with context %}
+{% block title %}{{ {'guide':'QR attendance','secretary':'Secretary check-in','member':'Member check-in','unavailable':'Check-in unavailable'}[view] }}{% endblock %}
+{% block content %}
+<style>
+  .qr-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem;align-items:start}
+  .qr-image{display:block;width:min(100%,17rem);aspect-ratio:1;height:auto;margin:0 auto 1rem}
+  .qr-manual{font:clamp(1rem,4vw,1.4rem) var(--mono);letter-spacing:.12em;overflow-wrap:anywhere}
+  .qr-controls{display:flex;flex-wrap:wrap;gap:.6rem;align-items:stretch}
+  .qr-controls form{margin:0}
+  .qr-columns [hidden]{display:none}
+  .qr-steps{padding-inline-start:1.4rem;margin:0}
+  .qr-steps li + li{margin-top:.5rem}
+  .qr-arrival{flex-wrap:wrap}
+  .qr-arrival time{color:var(--ts-muted-ink)}
+</style>
+{% if view != 'guide' %}<a class="back" href="{{url_for('qr_attendance')}}">{{icon('chevron-left')}}QR attendance</a>{% endif %}
+<div class="titlebar">
+  <div>
+    <div class="eyebrow"><i class="rule"></i>{{'Chapter attendance' if view=='guide' else 'Secretary view' if view=='secretary' else 'Member view'}}</div>
+    <h1>{{ {'guide':'QR attendance','secretary':'Run check-in','member':'Confirm attendance','unavailable':'Check-in unavailable'}[view] }}</h1>
+  </div>
+</div>
+{% if view=='guide' %}
+<div class="stack">
+  <section class="panel">
+    <div class="panelhead"><h2>Try both views</h2>{{icon('calendar-check')}}</div>
+    <div class="bodycopy">
+      <p>Open a QR code as Maya Chen, switch to Alex Morgan to check in, then return to Maya to see the new arrival on the same roll.</p>
+      <form action="{{url_for('start_qr_example')}}" method="post">
+        {{token()}}<button class="btn orange" type="submit">{{'Resume walkthrough' if demo_started else 'Start with the Secretary'}} {{icon('arrow-right')}}</button>
+      </form>
+    </div>
+  </section>
+  <div class="qr-columns">
+    <section class="panel">
+      <div class="panelhead"><h2>Secretary</h2>{{icon('clipboard-list')}}</div>
+      <div class="bodycopy"><ol class="qr-steps">
+        <li>Open check-in at the meeting and display its code in the room.</li>
+        <li>Refresh arrivals to see names and timestamps. Close or rotate the code when needed. Each code expires after 10 minutes.</li>
+        <li>Use the attendance roster to review marks and make corrections.</li>
+      </ol></div>
+    </section>
+    <section class="panel">
+      <div class="panelhead"><h2>Member</h2>{{icon('users')}}</div>
+      <div class="bodycopy"><ol class="qr-steps">
+        <li>Scan the QR with your camera, or open the event in the Hub and type the code on the screen.</li>
+        <li>Check the event and your account name, then confirm your attendance.</li>
+        <li>Look for <strong>Present</strong> under My attendance. Speak to the Secretary if you have trouble.</li>
+      </ol></div>
+    </section>
+  </div>
+  {% if events %}
+  <section class="panel">
+    <div class="panelhead"><h2>Run check-in for a chapter event</h2></div>
+    {% for event in events %}
+      <a class="taskrow" href="{{url_for('qr_secretary', event=event.id)}}">{{icon('calendar-check')}}<span><strong>{{event.title}}</strong><small>{{event.starts|date('%b %-d, %Y · %-I:%M %p')}} ET</small></span>{{icon('arrow-right')}}</a>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if pages_demo %}<p class="bodycopy">GitHub Pages uses one demo database per browser. Use the walkthrough buttons for both views in this browser. A live chapter rollout would use verified accounts and a shared attendance register so phones and the Secretary see the same arrivals.</p>{% endif %}
+</div>
+{% elif view=='secretary' %}
+<div class="qr-columns">
+  <section class="panel">
+    <div class="panelhead"><h2>{{meeting.title}}</h2>{{icon('calendar-check')}}</div>
+    <div class="bodycopy stack">
+      {% if meeting.cancelled_at %}
+        <p>This event was cancelled. Check-in is closed.</p>
+      {% elif active %}
+        <div id="live-code">
+          <img class="qr-image" src="{{image}}" alt="Scan to open member check-in for {{meeting.title}}" width="272" height="272">
+          <p>Members can scan or enter this code from the event page.</p>
+          <p><strong class="qr-manual">{{code}}</strong></p>
+          <p>Expires at <time datetime="{{expiry.isoformat()}}">{{expiry.strftime('%-I:%M:%S %p %Z')}}</time></p>
+        </div>
+        <p id="expired-code" hidden>Code expired. Generate a new code to continue check-in.</p>
+      {% else %}
+        <p>{{'This meeting’s QR check-in is closed.' if enabled else 'Open a code when members are ready to check in.'}} Only members with the current code can check themselves in. Existing attendance marks stay in place.</p>
+      {% endif %}
+      {% if not meeting.cancelled_at %}
+      <div class="qr-controls">
+        <form class="qr-controls" action="{{url_for('qr_secretary', event=meeting.id)}}" method="post">
+          {{token()}}<button class="btn primary" type="submit" name="action" value="open">{{'Generate new code' if active else 'Open check-in'}}</button>
+          {% if active %}<button class="btn secondary" id="close-check-in" type="submit" name="action" value="close">Close check-in</button>{% endif %}
+        </form>
+      </div>
+      {% if active %}<small>Generating a new code cancels the previous code.</small>{% endif %}
+      {% endif %}
+      {% if practice and active %}
+        <form action="{{url_for('qr_practice_role',event=meeting.id,role='member')}}" method="post">
+          {{token()}}<button class="btn secondary" id="try-member-view" type="submit">Try as Alex Morgan {{icon('arrow-right')}}</button>
+        </form>
+      {% endif %}
+      {% if pages_demo and active %}<small>To try both views here, use this browser. A different phone opens its own copy of the Pages demo.</small>{% endif %}
+      {% if active %}<a class="textlink" id="member-scan-link" href="{{scan_link}}">Open member check-in {{icon('arrow-right')}}</a>{% endif %}
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panelhead"><h2>QR arrivals</h2>{{status(arrivals|length ~ ' checked in')}}</div>
+    {% for arrival in arrivals %}
+      <div class="summaryrow qr-arrival"><span><strong>{{people[arrival.person][0]}}</strong><br><time datetime="{{arrival.at}}">{{arrival.at|date('%-I:%M:%S %p')}} ET</time></span>{{status(arrival.mark)}}</div>
+    {% else %}
+      <div class="bodycopy"><p>Member names and check-in times appear here after each confirmation.</p></div>
+    {% endfor %}
+    <div class="bodycopy qr-controls">
+      <a class="btn secondary" href="{{url_for('qr_secretary',event=meeting.id)}}">Refresh arrivals</a>
+      <a class="btn secondary" href="/attendance-roster?event={{meeting.id}}">Full attendance roster {{icon('arrow-right')}}</a>
+    </div>
+  </section>
+</div>
+{% if active %}
+<script>
+  const expiration = Date.parse({{expiry.isoformat()|tojson}});
+  const hideExpiredQR = () => {
+    if (Date.now() < expiration) return;
+    document.getElementById('live-code').hidden = true;
+    document.getElementById('expired-code').hidden = false;
+    for (const id of ['try-member-view', 'member-scan-link', 'close-check-in']) {
+      const control = document.getElementById(id);
+      if (control) control.hidden = true;
+    }
+  };
+  setTimeout(hideExpiredQR, Math.max(0, expiration - Date.now()));
+  document.addEventListener('visibilitychange', hideExpiredQR);
+</script>
+{% endif %}
+{% elif view=='unavailable' %}
+<section class="panel">
+  <div class="panelhead"><h2>Event unavailable</h2></div>
+  <div class="bodycopy">
+    {% if pages_demo %}<p>The GitHub Pages demo keeps events in each browser. Try the member and Secretary views together in this browser.</p>
+    <a class="btn primary" href="{{url_for('qr_attendance')}}">Open the walkthrough {{icon('arrow-right')}}</a>
+    {% else %}<p>Ask the Secretary to verify the event and display a new QR code.</p>
+    <a class="btn secondary" href="/calendar">Open chapter calendar {{icon('arrow-right')}}</a>{% endif %}
+  </div>
+</section>
+{% else %}
+<div class="qr-columns">
+  <section class="panel">
+    <div class="panelhead"><h2>{{meeting.title}}</h2>{{status(mark or 'Unmarked')}}</div>
+    <div class="bodycopy stack">
+      <p>{{meeting.place}} · {{meeting.starts|date('%b %-d, %Y · %-I:%M %p')}} ET</p>
+      <p>Checking in as <strong>{{people[g.person][0]}}</strong>.</p>
+      {% if mark %}
+        <p>Your recorded attendance is <strong>{{mark}}</strong>. Ask the Secretary if you need a correction.</p>
+        <a class="textlink" href="/attendance">My attendance {{icon('arrow-right')}}</a>
+      {% elif not eligible %}
+        <p>Ask the Secretary to verify your place on this event’s attendance roster.</p>
+      {% elif active %}
+        <form action="{{url_for('qr_member',event=meeting.id)}}" method="post">
+          {{token()}}
+          <label>Check-in code<input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" value="{{code}}" required placeholder="E.g. 83AC-DB11-0123"></label>
+          <p>Confirm when you’re at the event. You can type the displayed code if your camera has trouble scanning.</p>
+          <button class="btn orange" type="submit">Confirm check-in {{icon('circle-check')}}</button>
+        </form>
+      {% else %}
+        <p>Check-in is closed. Ask the Secretary to open a new code.</p>
+        {% if pages_demo %}<p>The code from a separate phone or browser belongs to that browser’s demo. Use both views in this browser to run the walkthrough.</p>{% endif %}
+      {% endif %}
+      {% if practice %}<form action="{{url_for('qr_practice_role',event=meeting.id,role='secretary')}}" method="post">
+        {{token()}}<button class="btn secondary" type="submit">Back to Secretary view {{icon('arrow-right')}}</button>
+      </form>{% endif %}
+    </div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

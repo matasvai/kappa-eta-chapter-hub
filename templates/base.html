@@ -1,23 +1,35 @@
 {% from 'components.html' import icon, token, agenda_list, calendar_widget, activity, status with context %}
-{% set scholarship_url='/demo/index.html?account=' ~ {"maya":"test1","sam":"test2","jordan":"jordan","alex":"member","riley":"riley","taylor":"chair","casey":"vp","lee":"lee","jamie":"jamie"}[g.person] ~ '#overview' %}
+{% set scholarship_url='/demo/index.html?account=' ~ {"maya":"test1","sam":"test2","jordan":"jordan","alex":"member","riley":"riley","taylor":"chair","casey":"vp","lee":"lee","jamie":"jamie"}.get(g.person, "member") ~ '#overview' %}
 {% if g.person=='casey' %}{% set scholarship_url='/progress' %}{% endif %}
-{% set name,role=people[g.person] %}
-{% set title={'week':'This week','calendar':'Chapter calendar','attendance':'My attendance','meeting':e.title if e is defined and e else '', 'service':'Service hours','excuses':'Excuses','handoffs':'Term handoffs','minutes':'Meeting minutes','budget':'Budget / reimbursements','dues':'Chapter dues','votes':'Chapter votes','progress':'Member progress','directory':'Directory','board':'Chapter board','resources':'Resources','officers':'Officer desk','attendance_example':'Attendance warning demo','meeting_obligations':'Meeting obligations'}.get(page,'Chapter Hub') %}
-<!doctype html><html lang="en">
+{% set accounts=accounts|default(people) %}
+{% set name,role=accounts.get(g.person, ('Chapter guest', 'Visitor')) %}
+{% set public_shell=not g.person or page=='login' %}
+{% set alumni_shell=role=='Alumni' %}
+{% set title={'week':'This week','calendar':'Chapter calendar','attendance':'My attendance','meeting':e.title if e is defined and e else '', 'service':'Service hours','excuses':'Excuses','handoffs':'Term handoffs','minutes':'Meeting minutes','budget':'Budget / reimbursements','dues':'Chapter dues','votes':'Chapter votes','progress':'Member progress','directory':'Directory','board':'Chapter board','resources':'Resources','officers':'Officer desk','attendance_example':'Attendance warning demo','settings':'Settings','login':'Chapter sign-in','alumni':'Alumni workspace','attendance_roster':'Attendance roster','qr_attendance':'QR attendance','publications':'Publications','meeting_obligations':'Meeting obligations'}.get(page,'Chapter Hub') %}
+<!doctype html><html lang="en"{% if personal_styles and not public_shell %} style="{{ personal_styles }}"{% endif %}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#101725"><link rel="icon" href="/static/chapter-icon-192.png"><link rel="apple-touch-icon" href="/static/chapter-icon-192.png"><link rel="manifest" href="/static/manifest.webmanifest"><title>{% block title %}{{title}}{% endblock %} · Chapter Hub</title><link rel="stylesheet" href="/static/hub.css"></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <div class="shell">
-<aside class="rail"><a href="/" class="brand" aria-label="Chapter Hub home"><svg class="brandmark" viewBox="-84 -84 168 168" aria-hidden="true"><defs><path id="cross-arm" d="M-50.5-75.5H50.5L20.85-31.17A37.5 37.5 0 0 0-20.85-31.17Z"/></defs><use href="#cross-arm"/><use href="#cross-arm" transform="rotate(90)"/><use href="#cross-arm" transform="rotate(180)"/><use href="#cross-arm" transform="rotate(270)"/><circle r="26" fill="none" stroke="currentColor" stroke-width="10"/></svg><span>Chapter Hub<small>KAPPA ETA</small></span></a>
+<aside class="rail"><a href="{{'/public' if public_shell else '/alumni' if alumni_shell else '/'}}" class="brand" aria-label="Chapter Hub home"><svg class="brandmark" viewBox="-84 -84 168 168" aria-hidden="true"><defs><path id="cross-arm" d="M-50.5-75.5H50.5L20.85-31.17A37.5 37.5 0 0 0-20.85-31.17Z"/></defs><use href="#cross-arm"/><use href="#cross-arm" transform="rotate(90)"/><use href="#cross-arm" transform="rotate(180)"/><use href="#cross-arm" transform="rotate(270)"/><circle r="26" fill="none" stroke="currentColor" stroke-width="10"/></svg><span>Chapter Hub<small>KAPPA ETA</small></span></a>
 <button type="button" class="mobilemenu" aria-controls="workspace-nav" aria-expanded="false">{{icon('menu')}} Menu</button>
 <nav aria-label="Chapter navigation" id="workspace-nav">
+{% set settings_nav=('settings','/settings','Settings','sliders-horizontal') %}
+{% set public_nav=('public','/public','Public site','arrow-up-right') %}
+{% if public_shell %}
+{% set navgroups=[('Chapter',[public_nav,('login','/login','Chapter sign-in','users')])] %}
+{% elif alumni_shell %}
+{% set navgroups=[('Alumni',[('alumni','/alumni','Alumni workspace','users'),public_nav,settings_nav])] %}
+{% else %}
 {% set officer_nav=[('officers','/officers','Officer desk','clipboard-list')] if role!='Member' else [] %}
 {% set committee_nav=[('meeting_obligations','/meeting-obligations','Meeting obligations','clipboard-list')] if is_committee_head else [] %}
-{% set handoff_nav=[('handoffs','/handoffs','Term handoffs','users')] if role!='Member' or has_handoffs else [] %}
+{% set roster_nav=[('attendance_roster','/attendance-roster','Attendance roster','users')] if g.person=='maya' else [] %}
+{% set publish_nav=[('publications','/publications','Publications','bookmark')] if g.person in ('jordan','maya') else [] %}
 {% set navgroups=[
- ('Workspace',[('week','/','This week','layout-dashboard'),('calendar','/calendar','Calendar','calendar-days'),('board','/board','Chapter board','bookmark'),('votes','/votes','Voting','circle-check')] + officer_nav + committee_nav + handoff_nav),
- ('Member tools',[('attendance','/attendance','My attendance','calendar-check'),('excuses','/excuses','Excuses','clipboard-list'),('service','/service','Service hours','clock'),('dues',config.ATO_PORTAL_URL,'Dues ledger','clipboard-list'),('budget','/budget','Budget / reimbursements','clipboard-list'),('scholarship',scholarship_url,'Scholarship','graduation-cap')]),
- ('Chapter',[('minutes','/minutes','Meeting minutes','clipboard-list'),('directory','/directory','Directory','users'),('resources','/resources','Resources','bookmark')])
+ ('Workspace',[('week','/','This week','layout-dashboard'),('calendar','/calendar','Calendar','calendar-days'),('board','/board','Chapter board','bookmark'),('votes','/votes','Voting','circle-check')] + officer_nav + committee_nav + [settings_nav]),
+ ('Member tools',[('attendance','/attendance','My attendance','calendar-check'),('qr_attendance','/qr-attendance','QR attendance','qr-code')] + roster_nav + [('excuses','/excuses','Excuses','clipboard-list'),('service','/service','Service hours','clock'),('dues',config.ATO_PORTAL_URL,'Dues ledger','clipboard-list'),('budget','/budget','Budget / reimbursements','clipboard-list'),('scholarship',scholarship_url,'Scholarship','graduation-cap')]),
+ ('Chapter',[('minutes','/minutes','Meeting minutes','clipboard-list'),('directory','/directory','Directory','users'),('resources','/resources','Resources','bookmark')] + publish_nav + [public_nav])
 ] %}
+{% endif %}
 {% for group,items in navgroups %}<div class="rail-label">{{group}}</div>
 {% for key,url,label,glyph in items %}
 <a class="{{'active' if page==key or (page=='meeting' and key=='calendar')}}" {% if page==key %}aria-current="page"{% endif %} href="{{url}}" {% if key=='dues' %}target="_top" rel="noopener noreferrer" aria-label="Dues ledger in ATO Portal"{% endif %}>{{icon(glyph)}}<span>{{label}}</span>{% if key in ('scholarship','dues') %}{{icon('arrow-up-right')}}{% endif %}</a>
@@ -27,12 +39,12 @@
 <div class="rail-foot"><strong>ΑΤΩ</strong><span>Alpha Tau Omega<small>Florida Tech</small></span></div>
 </aside>
 <div class="work"><header class="topbar"><div class="crumb"><span>Kappa Eta</span>{{icon('chevron-right')}}<b>{{'Event details' if page=='meeting' else 'Workspace'}}</b></div>
-<details class="account"><summary aria-label="Switch demo account, current account {{name}}"><span class="avatar">{{name.split()[0][0]}}{{name.split()[1][0]}}</span><span>{{name}}<small>{{role}}</small></span>{{icon('chevron-down')}}</summary>
-<form action="/switch" method="post">{{token()}}<input type="hidden" name="page" value="{{page}}">{% if e %}<input type="hidden" name="event" value="{{e.id}}">{% endif %}<p class="eyebrow">Switch demo account</p>{% for id,(person,job) in people.items() %}<button name="person" value="{{id}}" type="submit">{{person}}<small>{{'Attendance warning demo' if id=='jamie' else job}}</small></button>{% endfor %}</form></details></header>
+{% if not public_shell %}<details class="account"><summary aria-label="Switch demo account, current account {{name}}"><span class="avatar">{{name.split()[0][0]}}{{name.split()[1][0]}}</span><span>{{name}}<small>{{role}}</small></span>{{icon('chevron-down')}}</summary>
+<form action="/switch" method="post">{{token()}}<input type="hidden" name="page" value="{{page}}">{% if e %}<input type="hidden" name="event" value="{{e.id}}">{% endif %}<p class="eyebrow">Switch demo account</p>{% for id,(person,job) in accounts.items() %}<button name="person" value="{{id}}" type="submit">{{person}}<small>{{'Attendance warning demo' if id=='jamie' else job}}</small></button>{% endfor %}</form></details>{% endif %}</header>
 <main id="main">
 {% for msg in get_flashed_messages() %}<p role="status" class="notice">{{icon('circle-check')}}{{msg}}</p>{% endfor %}
 {% block content %}{% endblock %}
 <footer><span>Kappa Eta · Florida Institute of Technology</span><span class="pilot"><i></i>Demo workspace</span></footer>
 </main></div></div>
-<script>const menu=document.querySelector('.mobilemenu'); const rail=document.querySelector('.rail'); menu.addEventListener('click',()=>{const open=rail.classList.toggle('open');menu.setAttribute('aria-expanded',String(open))}); document.addEventListener('keydown', e=>{if(e.key==='Escape' && rail.classList.contains('open')){rail.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.focus()}}); const account = document.querySelector('.account'); document.addEventListener('click', e => {if (!account.contains(e.target)) account.open = false}); document.addEventListener('keydown', e => {if (e.key === 'Escape' && account.open) {account.open = false; account.querySelector('summary').focus()}});</script>
+<script>const menu=document.querySelector('.mobilemenu'); const rail=document.querySelector('.rail'); menu.addEventListener('click',()=>{const open=rail.classList.toggle('open');menu.setAttribute('aria-expanded',String(open))}); document.addEventListener('keydown', e=>{if(e.key==='Escape' && rail.classList.contains('open')){rail.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.focus()}}); const account = document.querySelector('.account'); if (account) { document.addEventListener('click', e => {if (!account.contains(e.target)) account.open = false}); document.addEventListener('keydown', e => {if (e.key === 'Escape' && account.open) {account.open = false; account.querySelector('summary').focus()}}); }</script>
 </body></html>

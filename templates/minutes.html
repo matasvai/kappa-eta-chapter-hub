@@ -2,6 +2,7 @@
 {% from 'components.html' import icon, token, status with context %}
 {% block title %}Meeting minutes{% endblock %}
 {% macro note_text(body) %}<div style="white-space: pre-wrap; overflow-wrap: anywhere">{{body}}</div>{% endmacro %}
+{% macro pdf_link(version) %}{% if version.pdf_name %}<p><a class="textlink" href="{{url_for('minutes_pdf',event=version.event,revision=version.revision)}}">{{icon('clipboard-list')}} Download {{version.pdf_name}}</a></p>{% endif %}{% endmacro %}
 {% block content %}
 <div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Chapter records</div><h1>Meeting minutes</h1></div></div>
 {% if error %}<p class="notice" role="alert">{{error}}</p>{% endif %}
@@ -11,19 +12,22 @@
 <div class="panelhead"><h2>{{selected.title}}</h2>{{icon('clipboard-list')}}</div>
 <div class="bodycopy"><p><a class="textlink" href="/meeting/{{selected.id}}">{{selected.starts|date('%b %-d, %Y · %-I:%M %p')}} ET · Meeting details {{icon('arrow-right')}}</a></p>
 {% if published %}<p>{{status('Published')}} <small>{{published.saved_at|date('%b %-d, %Y · %-I:%M %p')}} ET · {{people[published.author][0]}}</small></p>
-{{note_text(published.body)}}
+{{note_text(published.body)}}{{pdf_link(published)}}
 {% else %}<p>No minutes have been published for this meeting.</p>{% endif %}</div>
 </section>
 {% if secretary %}
 <section class="panel editor"><div class="panelhead"><h2>{{'Edit minutes' if latest else 'Record minutes'}}</h2>{% if latest %}{{status(latest.state,latest.state=='Draft')}}{% endif %}</div>
-<form method="post" action="{{url_for('save_minutes',event=selected.id)}}">{{token()}}
+<form method="post" enctype="multipart/form-data" action="{{url_for('save_minutes',event=selected.id)}}">{{token()}}
 <input type="hidden" name="revision" value="{{submitted_revision if submitted_revision is not none else (latest.revision if latest else 0)}}">
-<label>Meeting notes<textarea maxlength="6000" rows="10" name="body" required aria-describedby="minutes-visibility">{{edited_body if edited_body is not none else (latest.body if latest else '')}}</textarea></label>
-<small id="minutes-visibility">Only the Secretary sees drafts. Publishing makes these notes available to chapter members.</small>
+<label>Meeting notes<textarea maxlength="6000" rows="10" name="body" aria-describedby="minutes-visibility">{{edited_body if edited_body is not none else (latest.body if latest else '')}}</textarea></label>
+<label>Attach PDF <small>(optional, up to 1 MB)</small><input type="file" name="pdf" accept=".pdf,application/pdf"></label>
+<p role="alert" data-upload-error hidden>The file could not be read. Select the PDF and try again.</p>
+{% if latest and latest.pdf_name %}<div>{{pdf_link(latest)}}<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="remove_pdf" value="yes" style="width:auto"> Remove this PDF from the next version</label></div>{% endif %}
+<small id="minutes-visibility">Add notes, a PDF, or both. The Secretary can see drafts. Published versions are available to chapter members.</small>
 <div><button class="btn" name="state" value="Draft">Save draft</button> <button class="btn primary" name="state" value="Published">Publish minutes</button></div></form></section>
 {% endif %}
 {% if versions %}<section class="panel"><div class="panelhead"><h2>Version history</h2></div>
-{% for version in versions %}<details class="editor"><summary>{{version.state}} · {{version.saved_at|date('%b %-d, %Y · %-I:%M %p')}} ET {{icon('chevron-down')}}</summary><div class="bodycopy"><p>{{people[version.author][0]}}</p>{{note_text(version.body)}}</div></details>{% endfor %}
+{% for version in versions %}<details class="editor"><summary>{{version.state}} · {{version.saved_at|date('%b %-d, %Y · %-I:%M %p')}} ET {{icon('chevron-down')}}</summary><div class="bodycopy"><p>{{people[version.author][0]}}</p>{{note_text(version.body)}}{{pdf_link(version)}}</div></details>{% endfor %}
 </section>{% endif %}
 {% endif %}
 <section class="panel"><div class="panelhead"><h2>Minutes archive</h2></div>

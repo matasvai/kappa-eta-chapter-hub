@@ -99,6 +99,18 @@ function moveToAnchor(frame, hash) {
   }
 }
 
+const PDF_LIMIT = 1024 * 1024;
+
+function encodeUpload(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => resolve(reader.result.split(",")[1]));
+    reader.addEventListener("error", () => reject(reader.error));
+    reader.addEventListener("abort", () => reject(new Error("The upload was interrupted.")));
+    reader.readAsDataURL(file);
+  });
+}
+
 function intercept(frame, doc, route) {
   doc.addEventListener("click", event => {
     const link = event.target.closest?.("a[data-route]");
@@ -113,12 +125,33 @@ function intercept(frame, doc, route) {
     }
     go(target);
   });
-  doc.addEventListener("submit", event => {
+  doc.addEventListener("submit", async event => {
     event.preventDefault();
     if (saving) return;
     const form = event.target;
     const data = new URLSearchParams();
-    for (const [name, value] of new FormData(form)) data.append(name, value);
+    const fields = new FormData(form);
+    for (const [name, value] of fields) {
+      if (typeof value === "string") data.append(name, value);
+    }
+    const pdf = fields.get("pdf");
+    if (form.enctype === "multipart/form-data" && pdf?.name) {
+      if (pdf.size > PDF_LIMIT) {
+        data.set("pdf_oversize", "yes");
+      } else {
+        saving = true;
+        const message = form.querySelector("[data-upload-error]");
+        try {
+          if (message) message.hidden = true;
+          data.set("pdf_name", pdf.name);
+          data.set("pdf_data", await encodeUpload(pdf));
+        } catch {
+          saving = false;
+          if (message) message.hidden = false;
+          return;
+        }
+      }
+    }
     if (event.submitter?.name) data.append(event.submitter.name, event.submitter.value);
     const routePath = form.getAttribute("action") || route.pathname + route.search;
     const target = routeURL(routePath, route.href);
@@ -151,10 +184,14 @@ function render(markup, route, mode) {
 }
 
 function download(response, route) {
-  const url = URL.createObjectURL(new Blob([response.body], {type:"text/calendar;charset=utf-8"}));
+  const isPDF = response.contentType.startsWith("application/pdf");
+  const content = isPDF ? Uint8Array.from(atob(response.body), byte => byte.charCodeAt(0)) : response.body;
+  const url = URL.createObjectURL(new Blob([content], {type:response.contentType}));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "chapter-event-" + (route.pathname.match(/\/meeting\/(\d+)\//)?.[1] || "reminder") + ".ics";
+  const filename = response.headers["content-disposition"]?.match(/filename="?([\w.-]+)"?$/)?.[1];
+  const event = route.pathname.match(/\/meeting\/(\d+)\//)?.[1];
+  link.download = filename || (isPDF ? "meeting-minutes.pdf" : `chapter-event-${event || "reminder"}.ics`);
   document.body.append(link);
   link.click();
   link.remove();
@@ -175,6 +212,9 @@ async function go(route, {method="GET", body="", mode="push"} = {}) {
     if ((response.contentType || "").startsWith("text/calendar")) {
       download(response, route);
       if (!currentRoute) await go(routeURL(route.pathname.replace(/\/calendar\.ics$/, "")), {mode:"replace"});
+    } else if ((response.contentType || "").startsWith("application/pdf")) {
+      download(response, route);
+      if (!currentRoute) await go(routeURL("/minutes?event=" + route.pathname.split("/")[2]), {mode:"replace"});
     } else {
       if (!response.body || !(response.contentType || "").includes("text/html")) throw new Error("The chapter page could not be displayed.");
       render(response.body, route, mode);

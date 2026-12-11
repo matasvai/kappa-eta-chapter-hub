@@ -33,6 +33,10 @@ from chapter_progress import register_progress
 from chapter_dues import register_dues
 from chapter_board import register_board
 from chapter_requests import EXCUSE_EVENT_TYPES, register_requests
+from chapter_settings import register_settings
+from chapter_community import ALUMNI, register_community
+from chapter_roster import register_roster
+from chapter_qr import qr_enabled, register_qr
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.getenv("HUB_DATA", ROOT / ".demo-data"))
@@ -57,6 +61,10 @@ people = {
     "casey": ("Casey Lane", "Vice President"),
     "lee": ("Lee Carter", "Treasurer"),
 }
+accounts = {**people, **ALUMNI}
+VISITOR_ROUTES = {"public_site", "public_calendar_download", "demo_login", "static"}
+ALUMNI_ROUTES = VISITOR_ROUTES | {"alumni_workspace", "settings", "switch", "sign_out"}
+QR_RETURN = re.compile(r"/meeting/[0-9]+/qr-check-in(?:\?code=[0-9A-F]{12})?\Z")
 zone = ZoneInfo("America/New_York")
 
 
@@ -129,7 +137,30 @@ def datefmt(value, fmt):
 
 @app.before_request
 def identity():
-    g.person = session.get("person", "alex")
+    endpoint = request.endpoint
+    if (
+        "person" not in session
+        and not session.get("signed_out")
+        and endpoint not in (None, "static", "scholarship")
+    ):
+        if endpoint in VISITOR_ROUTES or endpoint == "qr_member":
+            session["signed_out"] = True
+        else:
+            session["person"] = "alex"
+    g.person = session.get("person")
+    if g.person not in accounts:
+        g.person = None
+    if endpoint and not g.person and endpoint not in VISITOR_ROUTES:
+        destination = request.full_path.rstrip("?")
+        return redirect(
+            url_for("demo_login", next=destination)
+            if QR_RETURN.fullmatch(destination)
+            else url_for("demo_login")
+        )
+    if endpoint and g.person in ALUMNI and endpoint not in ALUMNI_ROUTES:
+        if endpoint == "home":
+            return redirect(url_for("alumni_workspace"))
+        abort(403)
     if request.method == "POST":
         if request.form.get("csrf") != session.get("csrf") or not session.get("csrf"):
             abort(403)
@@ -138,12 +169,14 @@ def identity():
 
 @app.context_processor
 def handoff_navigation():
-    count = (
+    has_handoffs = g.person in people and bool(
         db()
-        .execute("SELECT COUNT(*) FROM officer_handoffs WHERE recipient=?", (g.person,))
-        .fetchone()[0]
+        .execute(
+            "SELECT 1 FROM officer_handoffs WHERE recipient=? LIMIT 1", (g.person,)
+        )
+        .fetchone()
     )
-    return {"has_handoffs": bool(count)}
+    return {"accounts": accounts, "has_handoffs": has_handoffs}
 
 
 @app.get("/")
@@ -313,24 +346,6 @@ def display(page, event=None):
                         "/excuses" if kind == "excuse" else "/service",
                     ),
                 )
-        pending_handoffs = (
-            db()
-            .execute(
-                "SELECT COUNT(*) FROM officer_handoffs WHERE recipient=? AND received_at IS NULL",
-                (g.person,),
-            )
-            .fetchone()[0]
-        )
-        if pending_handoffs:
-            actions.insert(
-                0,
-                (
-                    "users",
-                    "Acknowledge a term handoff",
-                    f"{pending_handoffs} awaiting receipt",
-                    "/handoffs",
-                ),
-            )
     active_term = current_term(today)
     terms = sorted(
         {r["academic_term"] for r in rows if r["mark"] and r["academic_term"]}
@@ -419,9 +434,11 @@ def display(page, event=None):
 @app.post("/switch")
 def switch():
     person = request.form.get("person")
-    if person not in people:
+    if person not in accounts:
         abort(400)
     session["person"] = person
+    if person in ALUMNI:
+        return redirect(url_for("alumni_workspace"))
     if person == "jamie":
         with db() as con:
             con.execute("BEGIN IMMEDIATE")
@@ -446,9 +463,41 @@ def switch():
         "votes",
         "minutes",
         "handoffs",
+        "settings",
     ):
         page = "home"
     return redirect(url_for("meeting", event=event) if event else url_for(page))
+
+
+@app.route("/login", methods=["GET", "POST"])
+def demo_login():
+    next_path = request.values.get("next", "")
+    next_path = next_path if QR_RETURN.fullmatch(next_path) else ""
+    if request.method == "POST":
+        person = request.form.get("person")
+        if person not in ("alex", "maya", "avery") or (next_path and person in ALUMNI):
+            abort(400)
+        session.clear()
+        session["person"] = person
+        if next_path:
+            return redirect(next_path)
+        return redirect(
+            url_for(
+                {
+                    "alex": "home",
+                    "maya": "attendance_roster",
+                    "avery": "alumni_workspace",
+                }[person]
+            )
+        )
+    return render_template("login.html", page="login", next_path=next_path)
+
+
+@app.post("/sign-out")
+def sign_out():
+    session.clear()
+    session["signed_out"] = True
+    return redirect(url_for("public_site"))
 
 
 def classification_from_form(starts, previous_event_type="standard"):
@@ -567,6 +616,9 @@ def record(event, action):
                 ):
                     abort(400)
             else:
+                if qr_enabled(con, event):
+                    flash("Use the Secretary’s QR code or meeting code to check in.")
+                    return redirect(url_for("meeting", event=event))
                 value = "Present"
             old = con.execute(
                 "SELECT value FROM marks WHERE event=? AND person=?", (event, person)
@@ -604,6 +656,10 @@ register_progress(app, db, people)
 register_minutes(app, db, people)
 register_transitions(app, db, people)
 register_bylaw_agenda(app, db, people)
+register_settings(app, db)
+register_community(app, db, people)
+register_roster(app, db, people)
+register_qr(app, db, people)
 
 
 @app.post("/meeting/<int:event>/cancel")

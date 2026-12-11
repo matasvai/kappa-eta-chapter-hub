@@ -1,0 +1,245 @@
+.community-width {
+  width: min(100% - 2 * var(--pad), 1250px);
+  padding-inline: 0;
+  margin-inline: auto;
+}
+
+.community-header {
+  background: var(--ts-surface);
+  border-bottom: 1px solid var(--ts-border);
+}
+
+.community-header > div,
+.community-header nav,
+.community-brand,
+.community-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.community-header > div {
+  justify-content: space-between;
+  padding-block: 12px;
+}
+
+.community-header nav {
+  flex-wrap: wrap;
+  gap: 8px clamp(12px, 2.4vw, 28px);
+}
+
+.community-header nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+}
+
+.community-header nav a:not(.btn):hover {
+  text-decoration: underline;
+}
+
+.community-brand {
+  flex: none;
+  gap: 9px;
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.1;
+}
+
+.community-brand small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ts-muted-ink);
+  font: 11px var(--mono);
+}
+
+.community-public main {
+  padding-top: clamp(18px, 4vw, 54px);
+}
+
+.community-hero {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  border: 1px solid var(--ts-border);
+  border-top: 3px solid var(--ts-accent);
+  background: var(--ts-surface);
+}
+
+.community-intro {
+  align-self: center;
+  padding: clamp(20px, 4vw, 56px);
+}
+
+.community-intro h1 {
+  font-size: clamp(38px, 5.2vw, 72px);
+  line-height: 1;
+}
+
+.community-intro p:not(.eyebrow) {
+  max-width: 38ch;
+  color: var(--ts-muted-ink);
+}
+
+.community-hero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 520px;
+  object-fit: cover;
+}
+
+.community-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 52px);
+  align-items: start;
+  margin-top: clamp(32px, 5vw, 64px);
+}
+
+.community-content .stack {
+  gap: 14px;
+}
+
+.community-section-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 44px;
+}
+
+.community-section-heading h2 {
+  font-size: clamp(24px, 3vw, 34px);
+}
+
+.community-month .monthhead h3 {
+  margin: 0;
+}
+
+.community-month .dates a,
+.community-month .arrows a {
+  min-width: 0;
+  min-height: 44px;
+}
+
+.community-month .dates {
+  grid-auto-rows: minmax(44px, auto);
+}
+
+.community-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.community-entry > div {
+  min-width: 0;
+}
+
+.community-public .community-entry,
+.community-letter {
+  padding: clamp(16px, 2.3vw, 28px);
+}
+
+.community-public #calendar [id^="day-"] + [id^="day-"],
+.community-public .community-entry + .community-entry {
+  border-top: 1px solid var(--ts-border);
+}
+
+.community-entry h3,
+.community-alumni-event h3,
+.community-published-item h3,
+.community-letter h3 {
+  margin: 0 0 6px;
+  color: var(--ts-ink);
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.community-letter h3,
+.community-letter h2 {
+  margin-top: 8px;
+}
+
+.community-meta {
+  color: var(--ts-muted-ink);
+  font: 12px/1.5 var(--mono);
+  margin: 0;
+}
+
+.community-description {
+  margin: 8px 0 0;
+  white-space: pre-line;
+}
+
+.community-letter .textlink {
+  align-items: center;
+  margin-top: 14px;
+  min-height: 44px;
+}
+
+.community-rsvp {
+  margin-top: 14px;
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.community-rsvp label {
+  margin: 0;
+  flex: 1 1 165px;
+}
+
+.community-check {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+}
+
+.community-check input {
+  flex: none;
+  margin: 0;
+  width: 17px;
+  height: 17px;
+}
+
+@media (max-width: 740px) {
+  .community-hero,
+  .community-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .community-hero img {
+    aspect-ratio: 2.6;
+    height: auto;
+    max-height: 240px;
+  }
+}
+
+@media (max-width: 515px) {
+  .community-header > div {
+    align-items: start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .community-header nav {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .community-public footer {
+    flex-wrap: wrap;
+  }
+
+  .community-public .monthhead,
+  .community-public .dates {
+    padding-inline: 12px;
+  }
+
+  .community-entry {
+    gap: 10px;
+  }
+}

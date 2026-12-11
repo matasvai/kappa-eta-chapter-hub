@@ -36,11 +36,13 @@ WHEELS = {
     "itsdangerous": ("2.2.0", "c6242fc49e35958c8b15141343aa660db5fc54d4f13a1db01a3f5891b98700ef"),
     "blinker": ("1.9.0", "ba0efaa9080b619ff2f3459d1d500c57bddea4a6b424b60a91141db6fd2f08bc"),
     "click": ("8.5.1", "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"),
+    "qrcode": ("8.2", "16e64e0716c14960108e85d853062c9e8bba5ca8252c0b4d0231b9df4060ff4f"),
 }
 APP_FILES = (
     "app.py", "seed_demo.py", "officers.py", "transitions.py", "chapter_minutes.py",
     "chapter_progress.py", "chapter_ballots.py", "chapter_dues.py", "chapter_board.py",
-    "chapter_requests.py", "attendance_policy.py", "bylaw_agenda.py",
+    "chapter_requests.py", "attendance_policy.py", "bylaw_agenda.py", "chapter_settings.py",
+    "chapter_roster.py", "chapter_qr.py", "chapter_community.py",
 )
 
 

@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token with context %}
+{% block content %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Kappa Eta</div><h1>Chapter sign-in</h1></div></div>
+<section class="panel">
+  <div class="panelhead"><h2>Choose a demo account</h2></div>
+  <div class="bodycopy">
+    <p>Explore the workspace with a fictional account. The account you choose determines which tools are available.</p>
+    <form method="post" action="/login">
+      {{ token() }}
+      {% if next_path %}<input type="hidden" name="next" value="{{ next_path }}">{% endif %}
+      <div class="login-choices">
+        {% for person, name, label, detail in (
+          ('alex', 'Alex Morgan', 'Member', 'Chapter calendar, check-in and personal attendance'),
+          ('maya', 'Maya Chen', 'Secretary', 'Attendance roster, QR check-in and meeting minutes'),
+          ('avery', 'Avery Reed', 'Alumni', 'Chapter updates, public events and ways to help')
+        ) %}
+        {% if not next_path or person != 'avery' %}
+        <button type="submit" class="login-choice" name="person" value="{{ person }}">
+          <span><strong>{{ label }}</strong><small>{{ name }} · {{ detail }}</small></span>{{ icon('arrow-right') }}
+        </button>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </form>
+  </div>
+</section>
+<section class="panel login-note">
+  <div class="panelhead"><h2>Chapter accounts for launch</h2></div>
+  <div class="bodycopy"><p>The chapter would invite active members and verified alumni by email. The roster would determine access after email verification. Alumni can use a personal email address.</p><a class="textlink" href="/public">Visit the public site {{ icon('arrow-right') }}</a></div>
+</section>
+{% endblock %}

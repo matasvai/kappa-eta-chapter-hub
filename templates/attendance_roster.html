@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, status with context %}
+{% block title %}Attendance roster{% endblock %}
+{% block content %}
+<style>
+  .roster-toolbar {display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+  .roster-toolbar label {flex:1 1 145px;min-width:0;margin:0}
+  .roster-toolbar .btn {min-height:44px}
+  .roster-table {border-collapse:collapse;width:100%;font-size:14px}
+  .roster-table th, .roster-table td {padding:12px clamp(8px,2vw,20px);text-align:left;border-bottom:1px solid var(--ts-border);overflow-wrap:anywhere}
+  .roster-table thead th {color:var(--ts-muted-ink);font:600 12px var(--mono);background:var(--surface2)}
+  .roster-table tbody th {font-weight:600}
+  .roster-table tbody td {color:var(--ts-muted-ink)}
+  .roster-table .count {font-variant-numeric:tabular-nums;text-align:center}
+  .roster-table .cell-label {display:none}
+  .roll-heading {gap:12px;flex-wrap:wrap}
+  @media (max-width:720px) {
+    .roster-table {display:block}
+    .roster-table thead {position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
+    .roster-table tbody {display:grid}
+    .roster-table tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;padding:16px;border-bottom:1px solid var(--ts-border)}
+    .roster-table .source, .roster-table .updated, .roster-table tbody th {grid-column:1/-1}
+    .roster-table .count, .roster-table th, .roster-table td {padding:0;border:0;text-align:left}
+    .roster-table .cell-label {display:block;color:var(--ts-muted-ink);font:11px var(--mono);margin-bottom:3px}
+    .roster-table .status {white-space:normal}
+  }
+</style>
+{% if member or selected %}<a class="back" href="{{url_for('attendance_roster',term=term)}}">{{icon('chevron-left')}} Attendance roster</a>{% endif %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Secretary workspace</div><h1>Attendance roster</h1></div></div>
+<div class="stack">
+<details class="panel editor">
+  <summary>{{icon('calendar-days')}} Choose a meeting roll {{icon('chevron-down')}}</summary>
+  <form class="roster-toolbar" method="get" action="{{url_for('attendance_roster')}}">
+    <label>Meeting<select name="event" required>
+      <option value="">Select a meeting</option>
+      {% for meeting in meetings %}<option value="{{meeting.id}}" {{'selected' if selected and selected.id==meeting.id}}>
+        {{meeting.title}} · {{meeting.starts|date('%b %-d, %Y')}}{{' · Cancelled' if meeting.cancelled_at}}
+      </option>{% endfor %}
+    </select></label>
+    <button class="btn secondary">Open meeting roll</button>
+  </form>
+</details>
+<section class="panel editor">
+  <div class="panelhead roll-heading">
+    <div>{% if selected %}<h2>{{selected.title}}</h2>
+    <small>{{selected.starts|date('%b %-d, %Y · %-I:%M %p')}} ET · {{term}}{{' · Cancelled' if selected.cancelled_at}}</small>
+    {% elif member %}<h2>{{people[member][0]}}</h2><small>Attendance history · {{term}}</small>
+    {% else %}<h2>Member totals</h2><small>{{term}}</small>{% endif %}</div>
+    {% if selected %}<a class="btn secondary" href="{{url_for('meeting',event=selected.id)}}">Open event {{icon('arrow-right')}}</a>{% endif %}
+  </div>
+  <form method="get" action="{{url_for('attendance_roster')}}" class="roster-toolbar">
+    {% if selected %}<input type="hidden" name="event" value="{{selected.id}}">
+    {% else %}
+      {% if member %}<input type="hidden" name="member" value="{{member}}">{% endif %}
+      <label>Semester<select name="term">
+        {% for semester in terms %}<option {{'selected' if semester==term}}>{{semester}}</option>{% endfor %}
+      </select></label>
+    {% endif %}
+    <label>{{'Find a meeting' if member else 'Find a member'}}<input type="search" name="q" value="{{filters.q}}" maxlength="100"></label>
+    {% if selected or member %}<label>Attendance mark<select name="mark">
+      <option value="">All marks</option>{% for mark in marks if not member or mark!='Unmarked' %}
+      <option {{'selected' if filters.mark==mark}}>{{mark}}</option>{% endfor %}
+    </select></label>{% endif %}
+    <label>Sort by<select name="sort">{% for key, label in sorts.items() %}
+      <option value="{{key}}" {{'selected' if filters.sort==key}}>{{label}}</option>
+    {% endfor %}</select></label>
+    <button class="btn secondary">Apply filters</button>
+  </form>
+  <div class="bodycopy">
+    {% if scoped %}<p>This roll includes the assigned roster and any other recorded attendees.</p>
+    {% elif selected %}<p>Unmarked means no attendance entry has been recorded.</p>
+    {% else %}<p>Recorded marks for meetings that have started this semester. Cancelled meetings are excluded.</p>{% endif %}
+  </div>
+  {% if rows %}
+  <table class="roster-table" role="table" aria-label="{{'Attendance history' if member else 'Meeting roll' if selected else 'Attendance totals by member'}}">
+    <thead role="rowgroup"><tr role="row">
+      <th role="columnheader" scope="col">{{'Meeting' if member else 'Member'}}</th>
+      {% if member or selected %}
+        <th role="columnheader" scope="col">Mark</th>
+        <th role="columnheader" scope="col">Record source</th>
+        <th role="columnheader" scope="col">Last updated (ET)</th>
+      {% else %}{% for name in marks[:-1] %}<th role="columnheader" class="count" scope="col">{{name}}</th>{% endfor %}{% endif %}
+    </tr></thead>
+    <tbody role="rowgroup">{% for row in rows %}<tr role="row">
+      {% if selected %}
+      <th role="rowheader" scope="row"><a class="textlink" href="{{url_for('attendance_roster',member=row.id,term=term)}}">{{row.name}}</a>{% if scoped and not row.required %}<br><small>Outside assigned roster</small>{% endif %}</th>
+      {% elif member %}
+      <th role="rowheader" scope="row"><a class="textlink" href="{{url_for('attendance_roster',event=row.event)}}">{{row.title}}</a><br><small>{{row.starts|date('%b %-d, %Y')}}</small></th>
+      {% else %}
+      <th role="rowheader" scope="row"><a class="textlink" href="{{url_for('attendance_roster',member=row.id,term=term)}}">{{row.name}}</a></th>
+      {% endif %}
+      {% if member or selected %}
+        <td role="cell"><span class="cell-label" aria-hidden="true">Mark</span>{{status(row.mark,row.mark in ('Absent','Late'))}}</td>
+        <td role="cell" class="source">{% if row.reason %}<span class="cell-label" aria-hidden="true">Record source</span>{{row.reason}}{% endif %}</td>
+        <td role="cell" class="updated">{% if row.at %}<span class="cell-label" aria-hidden="true">Last updated (ET)</span>{{row.at|date('%b %-d, %-I:%M %p')}}{% endif %}</td>
+      {% else %}
+        {% for name in marks[:-1] %}<td role="cell" class="count"><span class="cell-label" aria-hidden="true">{{name}}</span>{{row[name|lower]}}</td>{% endfor %}
+      {% endif %}
+    </tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="empty">{{'No required members or attendance entries for this meeting.' if scoped and not filters.q and not filters.mark else 'No matching attendance records.'}}</p>{% endif %}
+</section>
+</div>
+{% endblock %}

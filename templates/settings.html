@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token with context %}
+{% block content %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>{{ accounts[g.person][0] }}</div><h1>Settings</h1></div></div>
+<div class="stack">
+  <section class="panel appearance">
+    <div class="panelhead"><div><h2>Appearance</h2><small>Saved for this account in this browser</small></div></div>
+    <form class="bodycopy" method="post" action="/settings" id="appearance-form" data-palettes='{{ palette|tojson }}'>
+      {{ token() }}
+      <fieldset class="themes">
+        <legend>Theme presets</legend>
+        <div class="themes-grid">
+          {% for key, theme in presets.items() %}
+          {% set sample = palette[key] %}
+          <label class="theme-option">
+            <input type="radio" name="preset" value="{{ key }}" {% if key==preset %}checked{% endif %}>
+            <span class="palette-sample" style="--sample-surface:{{ sample['--ts-surface'] }};--sample-canvas:{{ sample['--ts-canvas'] }};--sample-primary:{{ theme[2] }};--sample-secondary:{{ theme[3] }}" aria-hidden="true"><i></i><i></i></span>
+            <span>{{ theme[0] }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div class="theme-colors">
+        <label class="theme-color">Primary color <input type="color" name="primary" value="{{ values['--ts-accent'] }}" aria-describedby="primary-help"><small id="primary-help">Buttons and selected items</small></label>
+        <label class="theme-color">Secondary color <input type="color" name="secondary" value="{{ values['--theme-secondary'] }}" aria-describedby="secondary-help"><small id="secondary-help">Links and supporting details</small></label>
+      </div>
+      <div class="settings-actions"><button class="btn primary" name="action" value="save">Save appearance</button><button class="btn secondary" name="action" value="reset">Restore Chapter gold</button></div>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panelhead"><h2>Account &amp; chapter tools</h2></div>
+    <a class="taskrow" href="/login">{{ icon('users') }}<span><strong>Demo sign-in</strong><small>Try the member, Secretary, or alumni workspace</small></span>{{ icon('arrow-right') }}</a>
+    {% if role not in ('Alumni', 'Member') or has_handoffs %}
+    <a class="taskrow" href="/handoffs">{{ icon('clipboard-list') }}<span><strong>Term handoffs</strong><small>Send or acknowledge an officer transition packet</small></span>{{ icon('arrow-right') }}</a>
+    {% endif %}
+    <div class="bodycopy"><form action="/sign-out" method="post">{{ token() }}<button class="btn secondary">Sign out of the demo</button></form></div>
+  </section>
+  <section class="panel">
+    <div class="panelhead"><h2>Future settings</h2></div>
+    <div class="bodycopy"><p>Notification preferences and chapter defaults will go here when shared sign-in and reminders are connected.</p></div>
+  </section>
+</div>
+<script src="/static/appearance.js" defer></script>
+{% endblock %}

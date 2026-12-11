@@ -15,7 +15,12 @@
   --ts-on-accent: #182230;
   --surface2: #203047;
   --selected: #293a52;
-  --lightblue: #bed7f7;
+  --theme-secondary: #bed7f7;
+  --lightblue: var(--theme-secondary);
+  --theme-focus: #ffcb78;
+  --rail-surface: #172336;
+  --input-surface: #111d2c;
+  --control-border: #586b83;
   --mono: ui-monospace, Consolas, monospace;
   --pad: clamp(18px, 3.4vw, 54px);
 }
@@ -63,7 +68,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #ffcb78;
+  outline: 3px solid var(--theme-focus);
   outline-offset: 2px;
   z-index: 1;
 }
@@ -86,7 +91,7 @@ summary:focus-visible {
   height: 100svh;
   position: sticky;
   top: 0;
-  background: #172336;
+  background: var(--rail-surface);
   border-right: 1px solid var(--ts-border);
   display: flex;
   flex-direction: column;
@@ -151,7 +156,7 @@ summary:focus-visible {
   letter-spacing: 0.14em;
 }
 .rail-label {
-  color: #9dacc2;
+  color: var(--ts-muted-ink);
   padding: 24px 12px 8px;
 }
 .rail nav a {
@@ -161,7 +166,7 @@ summary:focus-visible {
   min-height: 41px;
   padding: 7px 12px;
   border-left: 3px solid transparent;
-  color: #bfccdc;
+  color: var(--ts-muted-ink);
   font-size: 14px;
   font-weight: 550;
 }
@@ -176,7 +181,7 @@ summary:focus-visible {
 .rail nav a:hover,
 .rail nav a.active {
   background: var(--selected);
-  color: white;
+  color: var(--ts-ink);
 }
 .rail nav a.active {
   border-color: var(--ts-accent);
@@ -191,7 +196,7 @@ summary:focus-visible {
   gap: 13px;
   border-top: 1px solid var(--ts-border);
   padding: 20px 4px;
-  color: #d6e0ed;
+  color: var(--ts-ink);
   font-size: 12px;
 }
 .rail-foot strong {
@@ -268,8 +273,8 @@ summary::-webkit-details-marker {
   place-items: center;
   width: 35px;
   height: 35px;
-  border: 1px solid #526581;
-  background: #293c54;
+  border: 1px solid var(--control-border);
+  background: var(--selected);
   color: var(--lightblue);
   font: 13px var(--mono);
 }
@@ -282,7 +287,7 @@ summary::-webkit-details-marker {
   overflow: auto;
   z-index: 4;
   background: var(--ts-surface);
-  border: 1px solid #50627b;
+  border: 1px solid var(--control-border);
   box-shadow: 4px 5px 0 #090e16;
 }
 .account form p {
@@ -390,7 +395,7 @@ h2 {
 .event-meta {
   flex-wrap: wrap;
   gap: 6px 18px;
-  color: #c9d3e3;
+  color: var(--ts-muted-ink);
   font-size: 14px;
 }
 .event-meta span {
@@ -409,7 +414,7 @@ h2 {
   gap: 9px;
 }
 .btn {
-  border: 1px solid #526581;
+  border: 1px solid var(--control-border);
   background: var(--surface2);
   color: var(--ts-ink);
   font-size: 14px;
@@ -471,7 +476,7 @@ h2 {
   border-bottom: 1px solid var(--ts-border);
 }
 .panelhead > .icon {
-  color: #98acc6;
+  color: var(--ts-muted-ink);
 }
 .textlink,
 .back {
@@ -503,7 +508,7 @@ h2 {
 }
 .eventrow > .icon {
   width: 15px;
-  color: #a8bad2;
+  color: var(--ts-muted-ink);
 }
 .datechip {
   width: 46px;
@@ -511,14 +516,14 @@ h2 {
   text-align: center;
   display: grid;
   padding: 4px;
-  background: #22344c;
-  border: 1px solid #405570;
+  background: var(--surface2);
+  border: 1px solid var(--control-border);
   line-height: 1.15;
 }
 .datechip small {
   font-size: 10px;
   text-transform: uppercase;
-  color: #c0d2ea;
+  color: var(--lightblue);
   letter-spacing: 0.09em;
 }
 .datechip strong {
@@ -556,7 +561,7 @@ footer {
   font-weight: 600;
   padding: 3px 7px;
   color: var(--lightblue);
-  background: #283b54;
+  background: var(--selected);
   white-space: nowrap;
 }
 .status i,
@@ -607,14 +612,14 @@ footer {
   font-size: 11px;
 }
 .outside {
-  color: #8292a9;
+  color: var(--ts-muted-ink);
 }
 .day {
   position: relative;
 }
 .day.today {
   background: var(--ts-accent);
-  color: #192535;
+  color: var(--ts-on-accent);
   font-weight: 700;
 }
 .has-event:after {
@@ -626,7 +631,7 @@ footer {
   background: var(--ts-accent);
 }
 .today.has-event:after {
-  background: #192535;
+  background: var(--ts-on-accent);
 }
 .day.selected {
   outline: 1px solid var(--lightblue);
@@ -712,7 +717,7 @@ footer {
 }
 .notice {
   gap: 10px;
-  border: 1px solid #587394;
+  border: 1px solid var(--control-border);
   border-left: 3px solid var(--ts-accent);
   background: var(--surface2);
   padding: 12px 16px;
@@ -753,8 +758,8 @@ select {
   width: 100%;
   min-width: 0;
   font-size: 16px;
-  background: #111d2c;
-  border: 1px solid #586b83;
+  background: var(--input-surface);
+  border: 1px solid var(--control-border);
   display: block;
   margin-top: 4px;
 }
@@ -775,7 +780,7 @@ footer {
   font-size: 11px;
 }
 .pilot i {
-  background: #9cb1cc;
+  background: var(--ts-muted-ink);
   width: 5px;
   height: 5px;
 }
@@ -856,7 +861,7 @@ footer {
     gap: 8px;
     align-items: center;
     background: none;
-    border: 1px solid #526581;
+    border: 1px solid var(--control-border);
     padding: 9px 12px;
     min-height: 44px;
   }
@@ -871,7 +876,7 @@ footer {
     left: 0;
     z-index: 5;
     max-height: 70svh;
-    background: #172336;
+    background: var(--rail-surface);
     border-bottom: 1px solid var(--ts-border);
     padding: 0 var(--pad) 18px;
   }
@@ -1091,7 +1096,7 @@ textarea {
 
 .attendance-warning {border-left: 4px solid var(--ts-accent); margin-bottom: 22px}
 .attendance-warning .panelhead {flex-wrap: wrap}
-.attendance-warning .bodycopy strong {color: #ffd28c}
+.attendance-warning .bodycopy strong {color: var(--theme-focus)}
 .absence-events summary {cursor: pointer; color: var(--lightblue); padding: 8px 0}
 .absence-events a {text-decoration: underline}
 .absence-limits table {width: 100%; border-collapse: collapse; font-size: 14px}
@@ -1101,3 +1106,90 @@ textarea {
 .term-picker label {margin:0}
 .classification-fields:not(:has(option[data-needs-roster]:checked)) .attendance-roster {display:none}
 .attendance-roster {min-width:0; border:1px solid var(--ts-border); margin:0 0 14px}
+
+/* Settings and sign-in use the same personal palette as the chapter workspace. */
+.themes {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0 0 24px;
+}
+.themes legend {
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.themes-grid,
+.theme-colors,
+.login-choices {
+  display: grid;
+  gap: 12px;
+}
+.themes-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
+}
+.theme-option {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 7px;
+  row-gap: 9px;
+  padding: 10px;
+  border: 1px solid var(--control-border);
+  background: var(--ts-canvas);
+  cursor: pointer;
+}
+.theme-option:has(:checked) {
+  border-color: var(--theme-focus);
+  box-shadow: inset 0 0 0 1px var(--theme-focus);
+}
+.theme-option input { margin: 0; }
+.palette-sample {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-height: 46px;
+  display: flex;
+  align-items: end;
+  padding: 7px 8px;
+  gap: 4px;
+  background: linear-gradient(90deg, var(--sample-canvas) 35%, var(--sample-surface) 35%);
+  border: 1px solid var(--control-border);
+}
+.palette-sample i { width: 24px; height: 13px; background: var(--sample-primary); }
+.palette-sample i + i { background: var(--sample-secondary); }
+.theme-colors { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.theme-color {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-items: center;
+  border: 1px solid var(--ts-border);
+  padding: 12px;
+}
+.theme-color small { grid-column: 1; color: var(--ts-muted-ink); }
+.theme-color input {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  margin: 0;
+  padding: 3px;
+  width: 50px;
+  height: 44px;
+  cursor: pointer;
+}
+.settings-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.login-choices { margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.login-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 88px;
+  text-align: left;
+  padding: 14px;
+  background: var(--ts-canvas);
+  border: 1px solid var(--control-border);
+}
+.login-choice:hover { background: var(--selected); }
+.login-choice small { display: block; color: var(--ts-muted-ink); margin-top: 4px; }
+.login-note { margin-top: 18px; }

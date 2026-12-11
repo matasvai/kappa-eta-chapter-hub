@@ -26,7 +26,7 @@ ACADEMIC_DEMO = (
 CHAPTER_STATIC = (
     "campus.webp", "chapter-icon-192.png", "chapter-icon-512.png",
     "fonts/dm-sans.ttf", "fonts/OFL.txt", "hub.css", "icons-LICENSE.txt",
-    "icons.svg", "manifest.webmanifest", "progress.js",
+    "icons.svg", "manifest.webmanifest", "progress.js", "appearance.js", "community.css",
 )
 
 

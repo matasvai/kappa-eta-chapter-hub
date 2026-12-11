@@ -28,6 +28,10 @@ jobs:
           python tests/test_excuse_deadlines.py
           python tests/test_bylaw_agenda.py
           python tests/test_formal_motions.py
+          python tests/test_secretary_tools.py
+          python tests/test_qr_attendance.py
+          python tests/test_community.py
+          python tests/test_settings_access.py
       - name: Build the interactive site
         run: python scripts/build_pages.py _site
       - uses: actions/configure-pages@v5
