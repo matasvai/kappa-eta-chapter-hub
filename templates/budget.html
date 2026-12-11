@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="titlebar"><h1>Budget / reimbursements</h1></div>
+<section class="panel">
+  <div class="panelhead"><h2>MoneyMinder</h2></div>
+  <div class="bodycopy">
+    {% if config.MONEYMINDER_URL %}
+    <a class="btn primary" href="{{config.MONEYMINDER_URL}}" target="_top" rel="noreferrer">Open MoneyMinder {{icon('arrow-up-right')}}</a>
+    {% else %}
+    <p>The chapter plans to use MoneyMinder for its budget and reimbursements. The link will appear here once the chapter account is ready.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

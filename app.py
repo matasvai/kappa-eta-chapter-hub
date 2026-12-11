@@ -340,6 +340,7 @@ def switch():
         "board",
         "resources",
         "dues",
+        "budget",
         "votes",
         "minutes",
         "handoffs",

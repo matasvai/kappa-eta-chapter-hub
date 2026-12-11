@@ -76,6 +76,7 @@ class ChapterTest(unittest.TestCase):
             "/board",
             "/votes",
             "/dues",
+            "/budget",
             "/service",
             "/excuses",
             "/minutes",
