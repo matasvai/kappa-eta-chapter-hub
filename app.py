@@ -64,7 +64,9 @@ people = {
 accounts = {**people, **ALUMNI}
 VISITOR_ROUTES = {"public_site", "public_calendar_download", "demo_login", "static"}
 ALUMNI_ROUTES = VISITOR_ROUTES | {"alumni_workspace", "settings", "switch", "sign_out"}
-QR_RETURN = re.compile(r"/meeting/[0-9]+/qr-check-in(?:\?code=[0-9A-F]{12})?\Z")
+QR_RETURN = re.compile(
+    r"(?:/qr-attendance|/meeting/[0-9]+/qr-check-in(?:\?code=[0-9A-F]{12})?)\Z"
+)
 zone = ZoneInfo("America/New_York")
 
 

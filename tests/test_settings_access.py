@@ -92,6 +92,14 @@ class SettingsAccessTests(unittest.TestCase):
         self.assertEqual(
             self.post("/login", person="alex", next="//example.com/").location, "/"
         )
+        self.client.get("/login")
+        self.post("/sign-out")
+        guide = self.client.get("/qr-attendance", follow_redirects=True)
+        self.assertEqual(guide.request.path, "/login")
+        self.assertEqual(
+            self.post("/login", person="maya", next="/qr-attendance").location,
+            "/qr-attendance",
+        )
 
 
 if __name__ == "__main__":
