@@ -1,0 +1,19 @@
+{
+  "run_at": "2026-12-10T20:09:14.553615-05:00",
+  "store": "isolated fictional SQLite database",
+  "desktop": "Chromium 160.0.8195.19 at 1360x900",
+  "phone": "iPhone 13 emulation using WebKit 27.2",
+  "phone_widths_css_px": [
+    320,
+    390
+  ],
+  "passed": [
+    "Member opened My attendance from the mobile menu.",
+    "President published three chapter meetings. Secretary recorded each mark on a phone.",
+    "Member saw one absence left, at limit, and exceeded on both This week and My attendance.",
+    "Warning and page fit at 320 and 390 CSS pixels.",
+    "Another member saw no private warnings.",
+    "All three recorded corrections recalculated the warning until it cleared on both views."
+  ],
+  "browser_errors": []
+}

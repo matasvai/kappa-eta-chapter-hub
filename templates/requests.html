@@ -51,7 +51,7 @@
 </div>
 <div class="stack">
 <section class="panel"><div class="panelhead"><h2>{{'Your approved hours' if service_page else 'How excuses affect roll'}}</h2></div>
-<div class="bodycopy">{% if service_page %}<strong>{{'%g'|format(approved_minutes / 60)}} hours</strong><p>The Social Service officer reviews each entry.</p>{% else %}<p>Secretary approval changes an absent or unmarked attendance record to Excused. Present and Late marks stay on the roll.</p>{% endif %}</div></section>
+<div class="bodycopy">{% if service_page %}<strong>{{'%g'|format(approved_minutes / 60)}} hours</strong><p>The Social Service officer reviews each entry.</p>{% else %}<p>The Judicial Committee approves absences. When the Secretary records an approval, an absent or unmarked entry changes to Excused. Present and Late marks stay on the roll.</p>{% endif %}</div></section>
 <section class="panel"><div class="panelhead"><h2>{{'Your service entries' if service_page else 'Your excuse requests'}}</h2></div>
 {% for r in mine %}{{entry(r)}}{% else %}<p class="bodycopy">You have no {{'service entries' if service_page else 'excuse requests'}} yet.</p>{% endfor %}</section>
 </div></div>

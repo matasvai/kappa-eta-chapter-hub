@@ -1,0 +1,40 @@
+{% from 'components.html' import icon, token with context %}
+
+{% macro classification_fields(people, event=none, required=()) %}
+<div class="classification-fields">
+  <label>Attendance category
+    <select name="attendance_category" required>
+      <option value="">Choose a category</option>
+      <option value="optional" {% if event and event.attendance_category=='optional' %}selected{% endif %}>Optional event</option>
+      {% for key,rule in attendance_limits.items() %}
+      <option value="{{key}}" {% if key in scoped_attendance_categories %}data-needs-roster{% endif %}
+        {% if event and event.attendance_category==key %}selected{% endif %}>{{rule.label}}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Academic semester
+    <input name="academic_term" maxlength="11" placeholder="Use event date" value="{{event.academic_term or '' if event else ''}}"
+      pattern="(Spring|Summer|Fall) [0-9]{4}" title="Enter a semester such as Fall 2026, or leave blank to use the event date.">
+  </label>
+  <fieldset class="attendance-roster">
+    <legend>Required members</legend>
+    <p>Select the committee members, officers and appointees, or eligible voters required at this event.</p>
+    {% for id,(name,role) in people.items() %}
+    <label><input type="checkbox" name="required_people" value="{{id}}" {% if id in required %}checked{% endif %}> {{name}} · {{role}}</label>
+    {% endfor %}
+  </fieldset>
+</div>
+{% endmacro %}
+
+{% macro classification_editor(event, people, required=()) %}
+{% if g.person=='jordan' %}
+<details class="panel editor">
+  <summary>Attendance classification {{icon('chevron-down')}}</summary>
+  <form method="post" action="{{url_for('classify_meeting',event=event.id)}}">
+    {{token()}}
+    {{classification_fields(people, event, required)}}
+    <button class="btn secondary">Save classification</button>
+  </form>
+</details>
+{% endif %}
+{% endmacro %}

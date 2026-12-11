@@ -40,7 +40,7 @@ WHEELS = {
 APP_FILES = (
     "app.py", "seed_demo.py", "officers.py", "transitions.py", "chapter_minutes.py",
     "chapter_progress.py", "chapter_ballots.py", "chapter_dues.py", "chapter_board.py",
-    "chapter_requests.py",
+    "chapter_requests.py", "attendance_policy.py",
 )
 
 

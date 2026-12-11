@@ -1,10 +1,14 @@
 {% extends 'base.html' %}
 {% from 'components.html' import icon, token, agenda_list, calendar_widget, activity, status with context %}
+{% from 'attendance_guidance.html' import warnings, limits_table %}
+{% from 'attendance_classification.html' import classification_fields, classification_editor with context %}
 {% block content %}
 {% if page=='meeting' %}<a class="back" href="/calendar">{{icon('chevron-left')}}Calendar</a>{% endif %}
 <div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>{{ 'Chapter overview' if page=='week' else 'Event details' if page=='meeting' else 'Member record' if page=='attendance' else 'Chapter schedule' }}</div><h1>{{title}}</h1></div>
 {% if page=='week' %}<div class="date-range">{{icon('calendar-days')}}{{today.strftime('%b %-d')}} – {{until.strftime('%b %-d, %Y')}}</div>{% endif %}</div>
 
+{% if page=='attendance' and attendance_terms|length > 1 %}<form class="term-picker" action="/attendance" method="get"><label>Warning semester<select name="term">{% for term in attendance_terms %}<option {{'selected' if term==attendance_term}}>{{term}}</option>{% endfor %}</select></label><button class="btn secondary">View semester</button></form>{% endif %}
+{{warnings(alerts, attendance_term, page=='week')}}
 {% if page=='week' and featured %}
 <article class="feature"><div class="feature-copy"><div class="eyebrow"><span class="live-square"></span>Up next</div><h2>{{featured.title}}</h2>
 <div class="event-meta"><span>{{icon('clock')}}{{'Today' if featured.starts[:10]==today.isoformat() else featured.starts|date('%a, %b %-d')}} · {{featured.starts|date('%-I:%M %p')}} ET</span><span>{{icon('map-pin')}}{{featured.place}}</span></div>
@@ -15,7 +19,7 @@
 {% if page in ('week','calendar') %}
 <div class="columns"><div class="stack">
 {% if g.person=='jordan' %}<details class="panel editor" id="publish"><summary>{{icon('calendar-plus')}}Publish a meeting{{icon('chevron-down')}}</summary>
-<form method="post" action="/publish">{{token()}}<label>Meeting name<input name="title" maxlength="100" required></label><label>Location<input name="place" maxlength="100" required></label><label>Date and time (Eastern)<input type="datetime-local" name="starts" value="{{today}}T19:00" required></label><button class="btn primary">Publish meeting</button></form></details>{% endif %}
+<form method="post" action="/publish">{{token()}}<label>Meeting name<input name="title" maxlength="100" required></label><label>Location<input name="place" maxlength="100" required></label><label>Date and time (Eastern)<input type="datetime-local" name="starts" value="{{today}}T19:00" required></label>{{classification_fields(people)}}<button class="btn primary">Publish meeting</button></form></details>{% endif %}
 <section class="panel"><div class="panelhead"><h2>{{'Weekly agenda' if page=='week' else selected_day.strftime('%A, %B %-d') if selected_day else 'All events'}}</h2>
 {% if page=='week' %}<a class="textlink" href="/calendar">Full calendar {{icon('arrow-right')}}</a>{% elif selected_day %}<a class="textlink" href="/calendar">All events {{icon('arrow-right')}}</a>{% endif %}</div>
 {{agenda_list(agenda)}}</section>
@@ -37,6 +41,10 @@
 <a class="taskrow" href="/excuses?event={{e.id}}">{{icon('clipboard-list')}}<span><strong>Request an excuse</strong></span>{{icon('arrow-right')}}</a>
 <a class="taskrow" href="/minutes?event={{e.id}}">{{icon('bookmark')}}<span><strong>Meeting minutes</strong></span>{{icon('arrow-right')}}</a>
 </section>{{activity()}}
-{% if g.person=='jordan' %}<details class="panel editor"><summary>Cancel this event {{icon('chevron-down')}}</summary><form method="post" action="/meeting/{{e.id}}/cancel">{{token()}}<label>Reason for cancellation<input name="reason" maxlength="200" required></label><button class="btn secondary">Confirm cancellation</button></form></details>{% endif %}</div></div>{% endif %}
-{% else %}<div class="columns"><section class="panel"><div class="panelhead"><h2>Recorded attendance</h2>{{icon('calendar-check')}}</div>{% set marked=rows|selectattr('mark')|list|reverse|list %}{% if marked %}{{agenda_list(marked,true)}}{% else %}<div class="empty"><strong>No marks recorded</strong><p>Open a meeting to check in and start your attendance history.</p><a href="/calendar" class="textlink">Open calendar {{icon('arrow-right')}}</a></div>{% endif %}</section><div>{{activity()}}</div></div>{% endif %}
+{% if g.person=='jordan' %}{{classification_editor(e, people, required_for_event)}}<details class="panel editor"><summary>Cancel this event {{icon('chevron-down')}}</summary><form method="post" action="/meeting/{{e.id}}/cancel">{{token()}}<label>Reason for cancellation<input name="reason" maxlength="200" required></label><button class="btn secondary">Confirm cancellation</button></form></details>{% endif %}</div></div>{% endif %}
+{% else %}
+<div class="stack">
+{% if unclassified_absences %}<div class="panel bodycopy">{{unclassified_absences}} recorded {{'absence needs' if unclassified_absences==1 else 'absences need'}} an event category for {{attendance_term}}. Those entries are excluded from warnings until classified.</div>{% endif %}
+{{limits_table(attendance_limits)}}
+<div class="columns"><section class="panel"><div class="panelhead"><h2>Recorded attendance</h2>{{icon('calendar-check')}}</div>{% set marked=rows|selectattr('mark')|list|reverse|list %}{% if marked %}{{agenda_list(marked,true)}}{% else %}<div class="empty"><strong>No marks recorded</strong><p>Open a meeting to check in and start your attendance history.</p><a href="/calendar" class="textlink">Open calendar {{icon('arrow-right')}}</a></div>{% endif %}</section><div>{{activity()}}</div></div></div>{% endif %}
 {% endblock %}

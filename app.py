@@ -1,6 +1,7 @@
 from calendar import Calendar
 from datetime import date
 import os
+import re
 import secrets
 import sqlite3
 from datetime import datetime, timedelta
@@ -21,6 +22,7 @@ from flask import (
 )
 from waitress import serve
 
+from attendance_policy import LIMITS, RESTRICTED, attendance_warnings, current_term
 from transitions import register_transitions
 from chapter_minutes import register_minutes
 from officers import register_officers
@@ -38,6 +40,8 @@ if not key.exists():
     key.write_bytes(secrets.token_bytes(32))
     key.chmod(0o600)
 app = Flask(__name__)
+app.jinja_env.globals["attendance_limits"] = LIMITS
+app.jinja_env.globals["scoped_attendance_categories"] = RESTRICTED
 app.secret_key = key.read_bytes()
 app.config.update(MAX_CONTENT_LENGTH=16384, SESSION_COOKIE_SAMESITE="Lax")
 people = {
@@ -75,25 +79,40 @@ with app.app_context():
         CREATE TABLE IF NOT EXISTS changes(id INTEGER PRIMARY KEY,event INTEGER,person TEXT,actor TEXT,
             previous TEXT,value TEXT,reason TEXT,at TEXT);
     """)
-    if "cancelled_at" not in {
-        column[1] for column in con.execute("PRAGMA table_info(events)")
-    }:
+    con.execute("BEGIN IMMEDIATE")
+    columns = {column[1] for column in con.execute("PRAGMA table_info(events)")}
+    if "cancelled_at" not in columns:
         con.execute("ALTER TABLE events ADD COLUMN cancelled_at TEXT")
         con.execute("ALTER TABLE events ADD COLUMN cancel_reason TEXT")
+    if "attendance_category" not in columns:
+        con.execute("ALTER TABLE events ADD COLUMN attendance_category TEXT")
+    if "academic_term" not in columns:
+        con.execute("ALTER TABLE events ADD COLUMN academic_term TEXT")
+    con.execute("""CREATE TABLE IF NOT EXISTS event_required(
+        event INTEGER NOT NULL REFERENCES events(id), person TEXT NOT NULL,
+        PRIMARY KEY(event, person))""")
     if not con.execute("SELECT 1 FROM events").fetchone():
         today = datetime.now(zone)
-        for days, title, place in [
-            (0, "Chapter meeting", "Chapter room"),
-            (2, "Campus service morning", "Panther Plaza"),
+        for days, title, place, category in [
+            (0, "Chapter meeting", "Chapter room", "chapter"),
+            (2, "Campus service morning", "Panther Plaza", None),
         ]:
             start = (today + timedelta(days=days)).replace(
                 hour=19 if not days else 9, minute=0
             )
             con.execute(
-                "INSERT INTO events(title,place,starts,author) VALUES(?,?,?,?)",
-                (title, place, start.strftime("%Y-%m-%dT%H:%M"), "jordan"),
+                """INSERT INTO events(title,place,starts,author,attendance_category,academic_term)
+                   VALUES(?,?,?,?,?,?)""",
+                (
+                    title,
+                    place,
+                    start.strftime("%Y-%m-%dT%H:%M"),
+                    "jordan",
+                    category,
+                    current_term(start),
+                ),
             )
-        con.commit()
+    con.commit()
 
 
 @app.template_filter("date")
@@ -144,10 +163,12 @@ def display(page, event=None):
     rows = (
         db()
         .execute(
-            """SELECT e.*,r.value response,m.value mark FROM events e
+            """SELECT e.*,r.value response,m.value mark,
+        EXISTS(SELECT 1 FROM event_required er WHERE er.event=e.id AND er.person=?) required_for_member
+        FROM events e
         LEFT JOIN responses r ON r.event=e.id AND r.person=?
         LEFT JOIN marks m ON m.event=e.id AND m.person=? ORDER BY starts,id""",
-            (g.person, g.person),
+            (g.person, g.person, g.person),
         )
         .fetchall()
     )
@@ -294,8 +315,55 @@ def display(page, event=None):
                     "/handoffs",
                 ),
             )
+    active_term = current_term(today)
+    terms = sorted(
+        {r["academic_term"] for r in rows if r["mark"] and r["academic_term"]}
+        | {active_term}
+    )
+    selected_term = (
+        request.args.get("term", active_term) if page == "attendance" else active_term
+    )
+    if selected_term not in terms:
+        selected_term = active_term
+    alerts = (
+        attendance_warnings(rows, selected_term, datetime.now(zone))
+        if page in ("week", "attendance")
+        else []
+    )
+    unclassified_absences = (
+        sum(
+            1
+            for row in rows
+            if not row["attendance_category"]
+            and row["mark"] in ("Absent", "Excused")
+            and not row["cancelled_at"]
+            and row["starts"] <= now
+            and (
+                row["academic_term"]
+                or current_term(date.fromisoformat(row["starts"][:10]))
+            )
+            == selected_term
+        )
+        if page == "attendance"
+        else 0
+    )
+    required_for_event = (
+        {
+            r[0]
+            for r in db().execute(
+                "SELECT person FROM event_required WHERE event=?", (event,)
+            )
+        }
+        if event
+        else set()
+    )
     return render_template(
         "hub.html",
+        alerts=alerts,
+        attendance_term=selected_term,
+        attendance_terms=terms,
+        unclassified_absences=unclassified_absences,
+        required_for_event=required_for_event,
         featured=featured,
         actions=actions,
         replies=replies,
@@ -349,6 +417,58 @@ def switch():
     return redirect(url_for("meeting", event=event) if event else url_for(page))
 
 
+def classification_from_form(starts):
+    category = request.form.get("attendance_category", "").strip() or None
+    if category not in LIMITS and category not in (None, "optional"):
+        abort(400)
+    term = request.form.get("academic_term", "").strip() or current_term(starts)
+    if not re.fullmatch(r"(Spring|Summer|Fall) [0-9]{4}", term):
+        flash(
+            "Enter a semester such as Fall 2026, or leave it blank to use the event date."
+        )
+        abort(400)
+    required = (
+        set(request.form.getlist("required_people"))
+        if category in RESTRICTED
+        else set()
+    )
+    if not required and category in RESTRICTED:
+        flash("Select the members required to attend this meeting.")
+        abort(400)
+    if not required.issubset(people):
+        abort(400)
+    return category, term, required
+
+
+def save_required_members(con, event, members):
+    con.execute("DELETE FROM event_required WHERE event=?", (event,))
+    con.executemany(
+        "INSERT INTO event_required(event, person) VALUES(?, ?)",
+        ((event, member) for member in members),
+    )
+
+
+@app.post("/meeting/<int:event>/classification")
+def classify_meeting(event):
+    if g.person != "jordan":
+        abort(403)
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT starts FROM events WHERE id=?", (event,)).fetchone()
+        if not row:
+            abort(404)
+        category, term, required = classification_from_form(
+            datetime.fromisoformat(row["starts"])
+        )
+        con.execute(
+            "UPDATE events SET attendance_category=?,academic_term=? WHERE id=?",
+            (category, term, event),
+        )
+        save_required_members(con, event, required)
+    flash("Attendance classification saved.")
+    return redirect(url_for("meeting", event=event))
+
+
 @app.post("/publish")
 def publish():
     if g.person != "jordan":
@@ -357,16 +477,19 @@ def publish():
         request.form.get(k, "").strip() for k in ("title", "place", "starts")
     ]
     try:
-        datetime.strptime(starts, "%Y-%m-%dT%H:%M")
+        start = datetime.strptime(starts, "%Y-%m-%dT%H:%M")
     except ValueError:
         abort(400)
     if not all(0 < len(v) <= 100 for v in (title, place)):
         abort(400)
+    category, term, required = classification_from_form(start)
     with db() as con:
         event = con.execute(
-            "INSERT INTO events(title,place,starts,author) VALUES(?,?,?,?)",
-            (title, place, starts, g.person),
+            """INSERT INTO events(title,place,starts,author,attendance_category,academic_term)
+               VALUES(?,?,?,?,?,?)""",
+            (title, place, starts, g.person, category, term),
         ).lastrowid
+        save_required_members(con, event, required)
     flash("Meeting published to the chapter calendar.")
     return redirect(url_for("meeting", event=event))
 

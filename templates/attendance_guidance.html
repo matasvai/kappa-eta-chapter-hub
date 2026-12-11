@@ -1,0 +1,35 @@
+{% macro warnings(items, term, on_home=false) %}
+{% if items %}
+<section class="panel attendance-warning" aria-labelledby="warning-heading">
+  <div class="panelhead"><h2 id="warning-heading">Attendance warning</h2><small>{{term}}</small></div>
+  {% for item in items %}
+  <article class="bodycopy">
+    <strong><span>{{ {'near':'One absence left','at':'At the limit','over':'Limit exceeded'}[item.level] }}</span> · {{item.label}}</strong>
+    <p>{{item.count}} {{item.kind}} {{'absence' if item.count == 1 else 'absences'}} recorded. Semester maximum: {{item.limit}}.</p>
+    {% if item.level=='at' %}<p>One more {{item.kind}} absence in this category would exceed the limit.</p>{% endif %}
+    {% if not on_home %}
+    <details class="absence-events"><summary>Show counted events</summary>
+      <ul>{% for event in item.events %}<li><a href="/meeting/{{event.id}}">{{event.title}}</a></li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+  </article>
+  {% endfor %}
+  <div class="bodycopy">
+  {% if items|selectattr('level','equalto','over')|list %}
+    <p>Article V connects exceeding an attendance limit with loss of good standing and a judicial hearing. Contact the Secretary to check your record. The Judicial Committee handles disciplinary review.</p>
+  {% endif %}
+  {% if on_home %}<a class="textlink" href="/attendance">Review my attendance →</a>{% else %}<small>Chapter bylaws · Article V §§1.2.1 and 2–2.2, pp. 4–5.</small>{% endif %}
+  </div>
+</section>
+{% endif %}
+{% endmacro %}
+
+{% macro limits_table(limits) %}
+<details class="panel editor absence-limits"><summary>Semester absence limits</summary>
+  <div class="bodycopy"><table><caption>Maximum absences per category · Article V §1.2.1, p. 4</caption>
+  <thead><tr><th scope="col">Category</th><th scope="col">Excused</th><th scope="col">Unexcused</th></tr></thead>
+  <tbody>{% for key, rule in limits.items() %}
+  <tr><th scope="row">{{rule.label}}</th><td>{{rule.excused}}</td><td>{{rule.unexcused}}</td></tr>
+  {% endfor %}</tbody></table></div>
+</details>
+{% endmacro %}

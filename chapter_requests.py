@@ -151,6 +151,6 @@ def register_requests(app, db, people):
                     con.execute("INSERT OR REPLACE INTO marks VALUES(?,?,?)",(item["event"],item["person"],"Excused"))
                     con.execute("""INSERT INTO changes(event,person,actor,previous,value,reason,at)
                         VALUES(?,?,?,?,?,?,?)""",(item["event"],item["person"],g.person,previous,"Excused",
-                        "Excuse approved by the Secretary",now))
+                        "Excuse approval recorded by the Secretary",now))
         flash("Review saved.")
         return redirect(url_for(ENDPOINT[kind]))

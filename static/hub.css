@@ -1088,3 +1088,16 @@ textarea {
     height: 29px;
   }
 }
+
+.attendance-warning {border-left: 4px solid var(--ts-accent); margin-bottom: 22px}
+.attendance-warning .panelhead {flex-wrap: wrap}
+.attendance-warning .bodycopy strong {color: #ffd28c}
+.absence-events summary {cursor: pointer; color: var(--lightblue); padding: 8px 0}
+.absence-events a {text-decoration: underline}
+.absence-limits table {width: 100%; border-collapse: collapse; font-size: 14px}
+.absence-limits caption {text-align: left; padding-bottom: 12px}
+.absence-limits th, .absence-limits td {padding: 8px 3px; border-bottom: 1px solid var(--ts-border); text-align: left; overflow-wrap: anywhere}
+.term-picker {display:flex; align-items:end; flex-wrap:wrap; gap:10px; margin:0 0 18px}
+.term-picker label {margin:0}
+.classification-fields:not(:has(option[data-needs-roster]:checked)) .attendance-roster {display:none}
+.attendance-roster {min-width:0; border:1px solid var(--ts-border); margin:0 0 14px}

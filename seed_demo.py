@@ -7,12 +7,37 @@ import os
 from uuid import NAMESPACE_URL, uuid5
 from zoneinfo import ZoneInfo
 
+from attendance_policy import current_term
+
 VERSION = "service-project-v1"
 ZONE = ZoneInfo("America/New_York")
 
 
 def sample_key(kind):
     return uuid5(NAMESPACE_URL, f"urn:ato:demo:{VERSION}:{kind}").hex
+
+
+def seed_attendance_example(con, now):
+    version = "attendance-warning-v1"
+    if con.execute("SELECT 1 FROM demo_seed_versions WHERE version=?", (version,)).fetchone():
+        return False
+    term = current_term(now.date())
+    start = now - timedelta(days=1)
+    if current_term(start.date()) != term:
+        start = now
+    event = con.execute(
+        """INSERT INTO events(title,place,starts,author,attendance_category,academic_term)
+           VALUES(?,?,?,'jordan','chapter',?)""",
+        ("Chapter business meeting", "Chapter room", start.strftime("%Y-%m-%dT%H:%M"), term),
+    ).lastrowid
+    con.execute("INSERT INTO marks(event,person,value) VALUES(?,'sam','Absent')", (event,))
+    con.execute(
+        """INSERT INTO changes(event,person,actor,previous,value,reason,at)
+           VALUES(?,'sam','maya','Unmarked','Absent','Fictional roll-call example',?)""",
+        (event, now.isoformat()),
+    )
+    con.execute("INSERT INTO demo_seed_versions VALUES(?,?)", (version, now.isoformat()))
+    return True
 
 
 def seed(database):
@@ -23,11 +48,12 @@ def seed(database):
         con.execute("PRAGMA foreign_keys=ON")
         con.execute("BEGIN IMMEDIATE")
         con.execute("CREATE TABLE IF NOT EXISTS demo_seed_versions(version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
+        now = datetime.now(ZONE)
+        added_example = seed_attendance_example(con, now)
         if con.execute("SELECT 1 FROM demo_seed_versions WHERE version=?", (VERSION,)).fetchone():
-            return False
+            return added_example
         if "source_motion" not in {r[1] for r in con.execute("PRAGMA table_info(officer_tasks)")}:
             raise RuntimeError("Start the current demo to initialize the officer task schema.")
-        now = datetime.now(ZONE)
         meeting_day = now.date() - timedelta(days=6)
         meeting_time = datetime.combine(meeting_day, time(19, 0), ZONE)
         closed_at = meeting_time + timedelta(minutes=25)
