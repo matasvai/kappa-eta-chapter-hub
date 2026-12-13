@@ -1,9 +1,8 @@
-"""Personal color preferences for the Chapter Hub demo."""
+"""Personal color preferences for the Chapter Hub beta."""
 
 import re
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
-
 
 SURFACES = {
     "navy": (
@@ -136,17 +135,13 @@ def theme_context(values):
 
 
 def register_settings(app, db):
-    with app.app_context():
-        db().executescript("""
-            CREATE TABLE IF NOT EXISTS personal_theme (
-                person TEXT PRIMARY KEY, preset TEXT NOT NULL, primary_color TEXT, secondary_color TEXT
-            );
-        """)
 
     def preference():
+        if not g.get("person"):
+            return (DEFAULT, None, None)
         row = (
             db()
-            .execute("SELECT * FROM personal_theme WHERE person=?", (g.person,))
+            .execute("SELECT * FROM personal_theme WHERE person=%s", (g.person,))
             .fetchone()
         )
         return (
@@ -170,37 +165,33 @@ def register_settings(app, db):
     @app.route("/settings", methods=["GET", "POST"])
     def settings():
         if request.method == "POST":
-            with db() as con:
-                if request.form.get("action") == "reset":
-                    con.execute(
-                        "DELETE FROM personal_theme WHERE person=?", (g.person,)
-                    )
-                    flash("Chapter gold restored.")
-                else:
-                    preset = request.form.get("preset", "")
-                    primary = request.form.get("primary", "")
-                    secondary = request.form.get("secondary", "")
-                    if preset not in PRESETS or not all(
-                        HEX_COLOR.fullmatch(color) for color in (primary, secondary)
-                    ):
-                        abort(400)
-                    _, _, default_primary, default_secondary = PRESETS[preset]
-                    con.execute(
-                        """INSERT INTO personal_theme VALUES(?,?,?,?)
-                        ON CONFLICT(person) DO UPDATE SET preset=excluded.preset,
-                        primary_color=excluded.primary_color, secondary_color=excluded.secondary_color""",
-                        (
-                            g.person,
-                            preset,
-                            None
-                            if primary.lower() == default_primary
-                            else primary.lower(),
-                            None
-                            if secondary.lower() == default_secondary
-                            else secondary.lower(),
-                        ),
-                    )
-                    flash("Appearance saved.")
+            con = db()
+            if request.form.get("action") == "reset":
+                con.execute("DELETE FROM personal_theme WHERE person=%s", (g.person,))
+                flash("Chapter gold restored.")
+            else:
+                preset = request.form.get("preset", "")
+                primary = request.form.get("primary", "")
+                secondary = request.form.get("secondary", "")
+                if preset not in PRESETS or not all(
+                    HEX_COLOR.fullmatch(color) for color in (primary, secondary)
+                ):
+                    abort(400)
+                _, _, default_primary, default_secondary = PRESETS[preset]
+                con.execute(
+                    """INSERT INTO personal_theme VALUES(%s,%s,%s,%s)
+                    ON CONFLICT(person) DO UPDATE SET preset=excluded.preset,
+                    primary_color=excluded.primary_color, secondary_color=excluded.secondary_color""",
+                    (
+                        g.person,
+                        preset,
+                        None if primary.lower() == default_primary else primary.lower(),
+                        None
+                        if secondary.lower() == default_secondary
+                        else secondary.lower(),
+                    ),
+                )
+                flash("Appearance saved.")
             return redirect(url_for("settings"))
         preset, primary, secondary = preference()
         return render_template(

@@ -5,13 +5,13 @@
 {% if error %}<p class="notice" role="alert">{{error}}</p>{% endif %}
 <div class="columns">
 <div class="stack">
-<section class="panel"><div class="panelhead"><h2>{{'Chapter assignments' if g.person=='jordan' else 'Your assignments'}}</h2>{{icon('clipboard-list')}}</div>
+<section class="panel"><div class="panelhead"><h2>{{'Chapter assignments' if g.role == 'President' else 'Your assignments'}}</h2>{{icon('clipboard-list')}}</div>
 {% for task in tasks %}
 <article class="bodycopy"><strong>{{task.title}}</strong> {{status(task.status,task.status=='Open')}}
 <p>{{people[task.assigned][0]}} · Due {{task.due|date('%b %-d, %Y')}}{% if task.status!='Complete' and task.due < today.isoformat() %} · Overdue{% endif %}</p>
 {% if task.source_motion %}<p><a class="textlink" href="/votes#motion-{{task.source_motion}}">Chapter decision · {{task.motion_title}} {{icon('arrow-right')}}</a></p>{% endif %}
 {% if history[task.id][0].note %}<p>{{history[task.id][0].note}}</p>{% endif %}
-{% if g.person in (task.assigned,'jordan') %}
+{% if g.person==task.assigned or g.role=="President" %}
 <details class="editor"><summary>Update or hand off {{icon('chevron-down')}}</summary>
 <form method="post" action="{{url_for('update_officer_task', task=task.id)}}">{{token()}}
 <input type="hidden" name="version" value="{{task.version}}">
@@ -28,12 +28,12 @@
 <div class="stack">
 <section class="panel"><div class="panelhead"><h2>Your officer tools</h2></div>
 <div class="bodycopy"><p><a class="textlink" href="/meeting-obligations">Meeting obligations {{icon('arrow-right')}}</a>{% if overdue_reports %} · {{overdue_reports}} overdue {{'report' if overdue_reports==1 else 'reports'}}{% endif %}{% if new_reports %} · {{new_reports}} awaiting receipt{% endif %}</p>
-{% if g.person=='maya' %}<p><a class="textlink" href="/excuses">Excuse requests {{icon('arrow-right')}}</a> · {{count}} pending</p><p><a class="textlink" href="/calendar">Take or correct roll {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/minutes">Meeting minutes {{icon('arrow-right')}}</a></p>
-{% elif g.person=='riley' %}<p><a class="textlink" href="/service">Service entries {{icon('arrow-right')}}</a> · {{count}} pending</p>
-{% elif g.person=='jordan' %}<p><a class="textlink" href="/calendar#publish">Publish a meeting {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/board">Chapter board {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/votes">Chapter votes {{icon('arrow-right')}}</a></p>
-{% elif g.person=='lee' %}<p><a class='textlink' href='{{config.ATO_PORTAL_URL}}' target='_top' rel='noopener noreferrer'>View dues in ATO Portal {{icon('arrow-up-right')}}</a></p>
-{% elif g.person=='taylor' %}<p><a class="textlink" href="/demo/index.html?account=chair#overview">Scholarship review {{icon('arrow-right')}}</a></p>
-{% elif g.person=='casey' %}<p><a class="textlink" href="/progress">Points and goals {{icon('arrow-right')}}</a></p>{% endif %}
+{% if g.role == 'Secretary' %}<p><a class="textlink" href="/excuses">Excuse requests {{icon('arrow-right')}}</a> · {{count}} pending</p><p><a class="textlink" href="/calendar">Take or correct roll {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/minutes">Meeting minutes {{icon('arrow-right')}}</a></p>
+{% elif g.role == 'Social Service Officer' %}<p><a class="textlink" href="/service">Service entries {{icon('arrow-right')}}</a> · {{count}} pending</p>
+{% elif g.role == 'President' %}<p><a class="textlink" href="/calendar#publish">Publish a meeting {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/board">Chapter board {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/votes">Chapter votes {{icon('arrow-right')}}</a></p>
+{% elif g.role == 'Treasurer' %}<p><a class='textlink' href='{{config.ATO_PORTAL_URL}}' target='_top' rel='noopener noreferrer'>View dues in ATO Portal {{icon('arrow-up-right')}}</a></p>
+{% elif g.role == 'Scholarship Chair' %}<p><a class="textlink" href="{{config.SCHOLARSHIP_URL}}">Scholarship review {{icon('arrow-right')}}</a></p>
+{% elif g.role == 'Vice President' %}<p><a class="textlink" href="{{config.SCHOLARSHIP_URL}}">Points and goals {{icon('arrow-right')}}</a></p>{% endif %}
 </div></section>
 <section id="new-task" class="panel editor">
 <div class="panelhead"><h2>{{'Create a follow-up task' if source else 'Create a task'}}</h2></div>
@@ -41,7 +41,7 @@
 {% set creating = request.endpoint=='create_officer_task' %}
 {% if source %}<input type="hidden" name="source_motion" value="{{source.id}}"><p>Chapter decision · <a href="/votes#motion-{{source.id}}">{{source.title}}</a></p>{% endif %}
 <label>Task name<input name="title" required maxlength="120" value="{{request.form.get('title','') if creating else (('Follow up on ' ~ source.title)|truncate(120,true,'…',0) if source else '')}}"></label>
-{% if g.person=='jordan' %}<label>Assigned officer<select name="assigned">{% for id,person in officers.items() %}<option value="{{id}}" {{'selected' if id==(request.form.get('assigned') if creating else g.person)}}>{{person[0]}} · {{person[1]}}</option>{% endfor %}</select></label>{% endif %}
+{% if g.role == 'President' %}<label>Assigned officer<select name="assigned">{% for id,person in officers.items() %}<option value="{{id}}" {{'selected' if id==(request.form.get('assigned') if creating else g.person)}}>{{person[0]}} · {{person[1]}}</option>{% endfor %}</select></label>{% endif %}
 <label>Due date<input type="date" name="due" required value="{{request.form.get('due', today.isoformat()) if creating else today.isoformat()}}"></label>
 <label>Task notes (optional)<textarea name="note" maxlength="600" rows="2">{{request.form.get('note','') if creating}}</textarea></label>
 <button class="btn primary">Create task</button></form></section>

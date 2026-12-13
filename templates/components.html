@@ -40,7 +40,7 @@
 {% endmacro %}
 
 {% macro activity() %}
-<section class="panel"><div class="panelhead"><h2>{{'Chapter activity' if g.person=='maya' else 'Recent activity'}}</h2>{{icon('activity')}}</div>
+<section class="panel"><div class="panelhead"><h2>{{'Chapter activity' if g.role == 'Secretary' else 'Recent activity'}}</h2>{{icon('activity')}}</div>
 {% for c in changes %}
 <article class="feed"><span class="feed-icon">{{icon('calendar-check')}}</span><div><strong>{{people[c.person][0]}} · {{c.value}}</strong><a href="/meeting/{{c.event}}">{{c.title}}</a><p>{{c.previous}} → {{c.value}} · {{c.reason}}</p><small>{{people[c.actor][0]}} · {{c.at|date('%b %-d, %-I:%M %p')}}</small></div></article>
 {% else %}<div class="feed empty"><span class="feed-icon">{{icon('clipboard-list')}}</span><div><strong>No attendance updates yet</strong><p>Check in at a meeting to see your first record here.</p></div></div>{% endfor %}</section>

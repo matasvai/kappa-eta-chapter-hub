@@ -12,7 +12,9 @@
   {{status(timing, timing == 'Submitted late')}}
   <p><small>Received {{r.submitted_at|date('%b %-d, %Y · %-I:%M %p')}} ET{% if r.excuse_due_at %}<br>Due {{r.excuse_due_at|date('%b %-d, %Y · %-I:%M %p')}} ET{% endif %}</small></p>
   {% endif %}
-  {% if review %}
+  {% if review and r.person==g.person %}
+    <p>Another authorized officer must review your own entry.</p>
+  {% elif review %}
   <div class="editor"><form method="post" action="{{url_for('review_service' if service_page else 'review_excuse', entry=r.id)}}">
     {{token()}}<label>Review note (required to decline)<input name="note" maxlength="300"></label>
     <button class="btn primary" name="decision" value="Approved">{{'Approve' if service_page else 'Record approval'}}</button>
@@ -53,7 +55,7 @@
   {% endfor %}
   </select></label>
   <small id="excuse-deadline" aria-live="polite">{{deadline.message}}</small>
-  <script>
+  <script nonce="{{g.script_nonce}}">
     const excuseEvent = document.getElementById('excuse-event');
     excuseEvent.addEventListener('change', () => {
       document.getElementById('excuse-deadline').textContent = excuseEvent.selectedOptions[0]?.dataset.deadline || '';

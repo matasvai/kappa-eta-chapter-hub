@@ -1,0 +1,6 @@
+{% from 'components.html' import status %}
+    {% for arrival in arrivals %}
+      <div class="summaryrow qr-arrival"><span><strong>{{people[arrival.person][0]}}</strong><br><time datetime="{{arrival.at}}">{{arrival.at|date('%-I:%M:%S %p')}} ET</time></span>{{status(arrival.mark)}}</div>
+    {% else %}
+      <div class="bodycopy"><p>Member names and check-in times appear here after each confirmation.</p></div>
+    {% endfor %}

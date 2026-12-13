@@ -1,56 +1,47 @@
 # Kappa Eta Chapter Hub
 
-**[Open the interactive chapter demo](https://matasvai.github.io/kappa-eta-chapter-hub/)**
+[Sign in to the beta](https://kappa-eta-hub-beta.vercel.app/) · [Public newsletter and calendar](https://kappa-eta-hub-beta.vercel.app/public) · [Fictional Pages demo](https://matasvai.github.io/kappa-eta-chapter-hub/)
 
-Try a chapter vote, send the decision to an officer, and follow it through a handoff. The account menu lets you play each role. The demo also includes attendance, service hours, minutes, a link to the ATO dues portal, and the Scholarship workspace.
+The `beta` branch runs a shared, invitation-only chapter workspace on Vercel and Supabase. The GitHub Pages demo on `main` keeps its data in the browser. Scholarship and the ATO dues portal open as separate sites. The Hub has its own accounts, database and deployment.
 
-GitHub Pages runs the demo in your browser with fictional records. Your changes are private to that browser. Share the link to give someone their own copy of the walkthrough.
+## Start a chapter pilot
 
-## Secretary and community walkthroughs
+1. Open the private setup link in a signed-out browser. Enter your name, email and a unique password of at least 12 characters. The first account manages chapter access and starts as President.
+2. In **Settings → Chapter access**, invite a Secretary, a Social Service Officer and members. Give each person their own link privately. Each invitation works once for the selected email address and lasts seven days. Password reset links last 30 minutes.
+3. Publish an event as President. Choose the attendance category and semester carefully. Times use the Eastern time zone.
+4. As Secretary, open the event and select **Run QR check-in**. Open the ten-minute window and display the code. A member scans the QR code, signs in and confirms attendance. The Secretary can watch arrivals, correct the roll with a reason and publish meeting minutes. PDF attachments are limited to 1 MiB per revision.
+5. Use **Settings → Chapter access** to pause an account, issue a replacement link, change your own chapter role or transfer administration to another active officer. Both accounts sign in again after a transfer. A term handoff in Settings is a separate record.
 
-- [QR attendance walkthrough](https://matasvai.github.io/kappa-eta-chapter-hub/?route=%2Fqr-attendance). Open check-in as Maya, confirm as Alex, then return to the Secretary view to see the saved arrival. A real scan across two devices needs a shared server. On Pages, use the two views in one browser.
-- [Chapter sign-in demo](https://matasvai.github.io/kappa-eta-chapter-hub/?route=%2Flogin). Choose Maya for the attendance roster and PDF minutes. Choose Avery for the alumni calendar, RSVPs, and mentoring and volunteer interests.
-- [Public chapter site](https://matasvai.github.io/kappa-eta-chapter-hub/?route=%2Fpublic). Share this link with guests for the calendar and newsletter. Maya and Jordan use **Publications** to put an item on the public site or in the alumni workspace.
-- Open **Settings** for theme presets, primary and secondary colors, and term handoffs for eligible accounts.
+Members can submit service hours and excuses, respond to events, see attendance warnings and participate in votes. Officers can review requests, manage assignments and publish notices. Alumni have a separate workspace. Only items explicitly published to the public audience appear on the public site.
 
-## Shared sign-in for a chapter pilot
+Calendar downloads include the member's reminder preference. An imported calendar file is a snapshot. The beta does not send email or SMS. The MoneyMinder link is pending. Attendance warnings support officer review. Votes are associated with accounts in the database.
 
-Use a separate HTTPS staging deployment with shared database storage. Keep the Pages link as the passwordless proof of concept. A shared deployment must replace the persona switch and fictional roster before real chapter records are entered.
+## Local development
 
-1. The chapter selects a sign-in provider and owns its project, sender address, and recovery access. With [Supabase Auth invitations](https://supabase.com/docs/guides/auth/users#inviting-users), a roster administrator can send invitations, require email verification, and allow the staging and live sign-in callback URLs. Disable self-service signup for internal accounts.
-2. Associate the provider's stable user ID with an approved roster entry in the shared database. Verify current members against the chapter roster and verify alumni against chapter records before inviting them. Use a personal address for alumni. Record officer assignments separately so a change of office revokes the former officer's access without rewriting their history.
-3. Check the verified account and current roster entry on every protected server request. Members get their own attendance and active chapter tools. The Secretary gets minutes and rolls, and the President and Secretary can publish community content. Alumni get the alumni dashboard, their own RSVPs, and opportunities. Guests get published public entries. Use [server-assigned roles](https://supabase.com/docs/guides/api/custom-claims-and-role-based-access-control-rbac) and private file storage for minutes. Require an active account before accepting a QR code, keep scan and roll writes on the server, and restrict them to the event roster where required.
-4. Check a guest, a member, a Secretary, an alumnus, and a revoked account on staging. Use two separately signed-in devices to confirm the Secretary sees a phone check-in on the roll. Verify published PDF access, backups, and ownership before onboarding the chapter.
+Install Python 3.13 and Podman or Docker. Run `./run` from the repository root. It creates a virtual environment, starts a disposable PostgreSQL 17 instance on loopback and prints the path to a private setup file. Open the link inside the file. Stop with Ctrl+C to discard the local database. Set `PORT` to override the default port of 4178.
 
-## Try the bylaw warnings
+Run the tests in a separate disposable database with [uv](https://docs.astral.sh/uv/).
 
-[Open Jamie Parker’s attendance demo](https://matasvai.github.io/kappa-eta-chapter-hub/?route=%2Fattendance-example) and select **Open Jamie’s attendance**. The three warnings cover different meeting types. Expand **Show counted events** on any warning to inspect the record. You can also select Jamie from the account menu. If you switch to Maya Chen (Secretary) and correct a mark, Jamie sees the updated warning when you return.
+```sh
+uv venv --python 3.13
+uv pip install --python .venv/bin/python -r requirements-dev.txt
+.venv/bin/ruff check .
+.venv/bin/ruff format --check
+scripts/check
+```
 
-From Jamie’s account, open **Scholarship** to see the private warning for a fictional cumulative GPA below 2.50. Choose **Excuses** in the Hub to check an event’s filing deadline. As Riley Brooks, open **Meeting obligations** to see the overdue pantry committee report and send attendance to the Secretary. As Jordan Ellis (President), open **Voting** to post notice for a formal electronic motion.
+## Operate the hosted beta
 
-![Chapter Hub overview](evidence/redesign/live-overview.png)
+Deploy this branch to **kappa-eta-hub-beta** in the **ATO KH** Vercel team. A Git push alone does not update the live beta. Apply pending migrations from `supabase/migrations` to **Kappa Eta Hub Beta** in Supabase before deploying code that depends on them. Verify the target in both CLIs before making changes. Check [database readiness](https://kappa-eta-hub-beta.vercel.app/health) after deployment.
 
-## Try a chapter decision
+Flask manages password hashes and revocable sessions in the private `hub` schema in Supabase Postgres. The server uses the restricted `hub_runtime` role via the transaction pooler with certificate verification. Browser database roles do not have schema access. The application enforces member and officer permissions. The certificate bundle contains public Supabase trust roots.
 
-1. Open **Voting** as Alex and choose a service project.
-2. Switch to Jordan Ellis (President). Close the motion and select **Assign follow-up**. Give an officer a deadline and instructions.
-3. Switch to the assigned officer and open **Officer desk**. Hand off the task with a note. The next officer can complete it and trace the original vote.
-4. To explore an existing example, open the closed winter pantry vote. Riley Brooks has the related assignment, and the planning minutes are in **Meeting minutes**.
+Configure `HUB_ORIGIN`, `HUB_PROJECT_REF`, `HUB_DATABASE_URL` and `HUB_SECRET_KEY` as server environment variables on the beta deployment. Keep the database URL and signing key sensitive. Use a separate key for previews and keep live database credentials out of previews, local tests and Git.
 
-## Run on your computer
+An authorized operator can issue a replacement first-use link **only while there are no accounts**. Use the authenticated Supabase CLI v3 linked to Kappa Eta Hub Beta. The command verifies the project reference and writes to a new owner-only file outside the repository.
 
-Run `./run` and open **http://localhost:4178**. Devices using the same running local server share chapter records.
+```sh
+.venv/bin/python manage.py --beta ~/.local/share/ato-hub-beta/new-setup.txt
+```
 
-## Local data
-
-Chapter records persist in `.demo-data/chapter.sqlite`. Set `HUB_DATA` to a different folder for an isolated trial. The Scholarship demo keeps its fictional academic records in the browser tab. The local account menu simulates roles. Use fictional information throughout.
-
-After starting a fresh instance, run `.venv/bin/python seed_demo.py` once to add the winter pantry example. Re-running it preserves existing entries.
-
-Run `.venv/bin/python tests/test_chapter.py` to check the dues link, event cancellation, reminders, and member routes using a temporary database. Browser evidence is in `evidence/redesign/`.
-
-## GitHub Pages
-
-The Pages workflow builds and publishes the demo when changes reach `main`. It packages the chapter application, templates, and browser runtime as static assets. The published site starts with generated sample records. The local chapter database and session key stay outside the repository and build.
-
-For a local preview of the static build, run `python3 scripts/build_pages.py _site`, then `python3 -m http.server 8000 --directory _site`. The build downloads runtime dependencies. Use an empty output directory for each build.
+For an existing administrator who has lost access, add `--recover` and choose a new file path. A new link invalidates the previous one. Share links privately and remove the file after use. Never paste setup URLs, QR codes, session cookies or credentials into an issue.

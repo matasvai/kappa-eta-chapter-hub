@@ -3,7 +3,6 @@
 from collections import defaultdict
 from datetime import date, datetime
 
-
 LIMITS = {
     "chapter": {"label": "Chapter meetings", "excused": 3, "unexcused": 2},
     "formal": {"label": "Formal chapter meetings", "excused": 1, "unexcused": 0},
@@ -27,7 +26,7 @@ SEVERITY = {"over": 0, "at": 1, "near": 2}
 
 
 def current_term(day: date) -> str:
-    """Suggest a demo semester. The semester assigned to an event governs counting."""
+    """Suggest a semester. The semester assigned to an event governs counting."""
     if day.month <= 5:
         term = "Spring"
     elif day.month <= 7:

@@ -4,9 +4,9 @@
 {% block content %}
 <div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Chapter meetings</div><h1>Meeting obligations</h1></div></div>
 <div class="stack">
-{% if entries or g.person in ('jordan','maya') %}
+{% if entries or g.role in ('President','Secretary') %}
 <section class="panel">
-  <div class="panelhead"><h2>{{'Committee attendance inbox' if g.person=='maya' else 'Committee attendance reports'}}</h2></div>
+  <div class="panelhead"><h2>{{'Committee attendance inbox' if g.role == 'Secretary' else 'Committee attendance reports'}}</h2></div>
   <div class="bodycopy"><p>Article V §1.2.1.4.1 gives the committee head 48 hours after a meeting to send attendance to the Secretary.</p></div>
   {% for event in entries %}
   <article class="bodycopy editor" id="committee-{{event.id}}">
@@ -16,9 +16,9 @@
     {% if event.sent %}
       <p>{{status('Receipt acknowledged' if event.acknowledged else 'Delivered to Secretary')}} · {{'After deadline' if event.sent_late else 'On time'}}</p>
       <p>Sent {{event.sent_label}}</p>
-      {% if g.person in ('maya', event.head) %}<p style="white-space:pre-line;overflow-wrap:anywhere">{{event.attendance}}</p>{% endif %}
+      {% if g.role=='Secretary' or g.person==event.head %}<p style="white-space:pre-line;overflow-wrap:anywhere">{{event.attendance}}</p>{% endif %}
       {% if event.acknowledged %}<p>Receipt recorded {{event.receipt_label}}</p>
-      {% elif g.person=='maya' %}
+      {% elif g.role == 'Secretary' %}
         <form method="post" action="/committee-reports/{{event.id}}/acknowledge">
           {{token()}}<button class="btn secondary">Acknowledge receipt</button>
         </form>
@@ -26,7 +26,7 @@
     {% else %}
       {% if event.ended %}<p>{{status('Report overdue' if event.overdue else 'Report due', true)}}</p>
       {% else %}<p>{{'Awaiting actual meeting end time' if event.head else 'Committee head needed'}}</p>{% endif %}
-      {% if g.person=='jordan' %}
+      {% if g.role == 'President' %}
       <details class="editor">
         <summary>{{'Change committee head' if event.head else 'Assign committee head'}} {{icon('chevron-down')}}</summary>
         <form action="/committee-reports/{{event.id}}/assign" method="post">
@@ -72,7 +72,7 @@
     {% else %}
       <strong>No formal meeting on the calendar · {{month_label}}</strong>
       <p>If the chapter is in session, confirm the meeting date and add it to the calendar.</p>
-      {% if g.person=='jordan' %}<a class="textlink" href="/calendar#publish">Publish a meeting {{icon('arrow-right')}}</a>{% endif %}
+      {% if g.role == 'President' %}<a class="textlink" href="/calendar#publish">Publish a meeting {{icon('arrow-right')}}</a>{% endif %}
     {% endif %}
   </div>
 </section>

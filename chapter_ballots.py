@@ -1,18 +1,17 @@
 """Chapter polls and formal electronic motions under Article VI §8."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
-
 
 EASTERN = ZoneInfo("America/New_York")
 DAY = timedelta(hours=24)
 
 
 def current_instant():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def next_motion_notice(con, person):
@@ -21,7 +20,7 @@ def next_motion_notice(con, person):
         """SELECT m.id, m.title FROM motion_electorate e
            JOIN formal_motions f ON f.motion=e.motion
            JOIN motions m ON m.id=f.motion
-           WHERE e.person=? AND m.closed IS NULL AND f.opens_at>?
+           WHERE e.person=%s AND m.closed IS NULL AND f.opens_at>%s
            ORDER BY f.opens_at,m.id LIMIT 1""",
         (person, current_instant().isoformat()),
     ).fetchone()
@@ -33,60 +32,15 @@ def next_open_vote(con, person):
         """SELECT m.id,m.title FROM motions m
            LEFT JOIN formal_motions f ON f.motion=m.id
            WHERE m.closed IS NULL AND NOT EXISTS (
-               SELECT 1 FROM motion_votes v WHERE v.motion=m.id AND v.person=?)
-             AND (f.motion IS NULL OR (f.opens_at<=? AND EXISTS (
-               SELECT 1 FROM motion_electorate e WHERE e.motion=m.id AND e.person=?)))
+               SELECT 1 FROM motion_votes v WHERE v.motion=m.id AND v.person=%s)
+             AND (f.motion IS NULL OR (f.opens_at<=%s AND EXISTS (
+               SELECT 1 FROM motion_electorate e WHERE e.motion=m.id AND e.person=%s)))
            ORDER BY m.id DESC LIMIT 1""",
         (person, current_instant().isoformat(), person),
     ).fetchone()
 
 
 def register_ballots(app, db, people):
-    with app.app_context():
-        con = db()
-        con.executescript("""
-            CREATE TABLE IF NOT EXISTS motions (
-                id INTEGER PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL,
-                published TEXT NOT NULL, form_id TEXT NOT NULL UNIQUE,
-                closed TEXT, closed_by TEXT);
-            CREATE TABLE IF NOT EXISTS motion_options (
-                motion INTEGER NOT NULL, position INTEGER NOT NULL, label TEXT NOT NULL,
-                PRIMARY KEY (motion, position));
-            CREATE TABLE IF NOT EXISTS motion_votes (
-                motion INTEGER NOT NULL, person TEXT NOT NULL, position INTEGER NOT NULL,
-                PRIMARY KEY (motion, person));
-            CREATE TABLE IF NOT EXISTS formal_motions (
-                motion INTEGER PRIMARY KEY REFERENCES motions(id),
-                opens_at TEXT NOT NULL, earliest_close TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS motion_electorate (
-                motion INTEGER NOT NULL REFERENCES formal_motions(motion), person TEXT NOT NULL,
-                PRIMARY KEY (motion, person));
-        """)
-        with con:
-            con.execute("BEGIN IMMEDIATE")
-            seeded = con.execute(
-                """INSERT OR IGNORE INTO motions
-                (title, author, published, form_id) VALUES (?, 'jordan', ?, 'demo-seed')""",
-                (
-                    "Which service project should the chapter organize next?",
-                    current_instant().astimezone(EASTERN).isoformat(),
-                ),
-            )
-            if seeded.rowcount:
-                con.executemany(
-                    "INSERT INTO motion_options VALUES (?, ?, ?)",
-                    [
-                        (seeded.lastrowid, i, label)
-                        for i, label in enumerate(
-                            (
-                                "Beach cleanup",
-                                "Food pantry shift",
-                                "Campus grounds day",
-                            ),
-                            1,
-                        )
-                    ],
-                )
 
     def president():
         if people[g.person][1] != "President":
@@ -100,14 +54,14 @@ def register_ballots(app, db, people):
             SELECT m.id, m.title, m.closed, m.author, m.published, m.closed_by,
                 f.opens_at, f.earliest_close,
                 (SELECT COUNT(*) FROM motion_electorate e WHERE e.motion=m.id) AS electorate_size,
-                EXISTS(SELECT 1 FROM motion_electorate e WHERE e.motion=m.id AND e.person=?) AS eligible,
+                EXISTS(SELECT 1 FROM motion_electorate e WHERE e.motion=m.id AND e.person=%s) AS eligible,
                 o.position, o.label, mine.position AS choice,
                 CASE WHEN m.closed IS NOT NULL THEN
                     (SELECT COUNT(*) FROM motion_votes v
                      WHERE v.motion=m.id AND v.position=o.position) END AS count
             FROM motions m JOIN motion_options o ON o.motion=m.id
             LEFT JOIN formal_motions f ON f.motion=m.id
-            LEFT JOIN motion_votes mine ON mine.motion=m.id AND mine.person=?
+            LEFT JOIN motion_votes mine ON mine.motion=m.id AND mine.person=%s
             ORDER BY m.closed IS NOT NULL, m.id DESC, o.position""",
                 (g.person, g.person),
             )
@@ -189,33 +143,32 @@ def register_ballots(app, db, people):
             form_id = UUID(request.form.get("form_id", "")).hex
         except ValueError:
             abort(400)
-        with db() as con:
-            con.execute("BEGIN IMMEDIATE")
-            published = current_instant()
-            created = con.execute(
-                """INSERT OR IGNORE INTO motions
-                (title, author, published, form_id) VALUES (?, ?, ?, ?)""",
-                (title, g.person, published.astimezone(EASTERN).isoformat(), form_id),
+        con = db()
+        published = current_instant()
+        created = con.execute(
+            """INSERT INTO motions
+            (title, author, published, form_id) VALUES (%s, %s, %s, %s) ON CONFLICT(form_id) DO NOTHING RETURNING id""",
+            (title, g.person, published.astimezone(EASTERN).isoformat(), form_id),
+        )
+        if created.rowcount:
+            motion = created.fetchone()["id"]
+            con.cursor().executemany(
+                "INSERT INTO motion_options VALUES (%s, %s, %s)",
+                [(motion, i, label) for i, label in enumerate(options, 1)],
             )
-            if created.rowcount:
-                motion = created.lastrowid
-                con.executemany(
-                    "INSERT INTO motion_options VALUES (?, ?, ?)",
-                    [(motion, i, label) for i, label in enumerate(options, 1)],
+            if mode == "formal":
+                con.execute(
+                    "INSERT INTO formal_motions VALUES (%s,%s,%s)",
+                    (
+                        motion,
+                        (published + DAY).isoformat(),
+                        (published + DAY * 2).isoformat(),
+                    ),
                 )
-                if mode == "formal":
-                    con.execute(
-                        "INSERT INTO formal_motions VALUES (?,?,?)",
-                        (
-                            motion,
-                            (published + DAY).isoformat(),
-                            (published + DAY * 2).isoformat(),
-                        ),
-                    )
-                    con.executemany(
-                        "INSERT INTO motion_electorate VALUES (?,?)",
-                        [(motion, person) for person in electorate],
-                    )
+                con.cursor().executemany(
+                    "INSERT INTO motion_electorate VALUES (%s,%s)",
+                    [(motion, person) for person in electorate],
+                )
         if mode == "formal":
             flash(
                 "Notice published."
@@ -232,65 +185,63 @@ def register_ballots(app, db, people):
 
     @app.post("/votes/<int:motion>/cast")
     def cast_vote(motion):
-        with db() as con:
-            con.execute("BEGIN IMMEDIATE")
-            item = con.execute(
-                """SELECT m.closed, f.opens_at FROM motions m
-                LEFT JOIN formal_motions f ON f.motion=m.id WHERE m.id=?""",
-                (motion,),
-            ).fetchone()
-            if not item:
-                abort(404)
-            if item["closed"]:
-                flash("Voting has closed. The final totals are below.")
-            elif item["opens_at"] and current_instant().isoformat() < item["opens_at"]:
-                flash("Voting opens after the 24-hour notice period.")
-            else:
-                if (
-                    item["opens_at"]
-                    and not con.execute(
-                        "SELECT 1 FROM motion_electorate WHERE motion=? AND person=?",
-                        (motion, g.person),
-                    ).fetchone()
-                ):
-                    abort(403)
-                option = request.form.get("option", type=int)
-                if not con.execute(
-                    "SELECT 1 FROM motion_options WHERE motion=? AND position=?",
-                    (motion, option),
-                ).fetchone():
-                    return show("Choose an option listed for this motion.")
-                con.execute(
-                    """INSERT INTO motion_votes VALUES (?, ?, ?)
-                    ON CONFLICT(motion, person) DO UPDATE SET position=excluded.position""",
-                    (motion, g.person, option),
-                )
-                flash("Vote saved. You can change your choice while voting is open.")
+        con = db()
+        item = con.execute(
+            """SELECT m.closed, f.opens_at FROM motions m
+            LEFT JOIN formal_motions f ON f.motion=m.id WHERE m.id=%s""",
+            (motion,),
+        ).fetchone()
+        if not item:
+            abort(404)
+        if item["closed"]:
+            flash("Voting has closed. The final totals are below.")
+        elif item["opens_at"] and current_instant().isoformat() < item["opens_at"]:
+            flash("Voting opens after the 24-hour notice period.")
+        else:
+            if (
+                item["opens_at"]
+                and not con.execute(
+                    "SELECT 1 FROM motion_electorate WHERE motion=%s AND person=%s",
+                    (motion, g.person),
+                ).fetchone()
+            ):
+                abort(403)
+            option = request.form.get("option", type=int)
+            if not con.execute(
+                "SELECT 1 FROM motion_options WHERE motion=%s AND position=%s",
+                (motion, option),
+            ).fetchone():
+                return show("Choose an option listed for this motion.")
+            con.execute(
+                """INSERT INTO motion_votes VALUES (%s, %s, %s)
+                ON CONFLICT(motion, person) DO UPDATE SET position=excluded.position""",
+                (motion, g.person, option),
+            )
+            flash("Vote saved. You can change your choice while voting is open.")
         return redirect(url_for("votes", _anchor=f"motion-{motion}"))
 
     @app.post("/votes/<int:motion>/close")
     def close_vote(motion):
         president()
-        with db() as con:
-            con.execute("BEGIN IMMEDIATE")
-            item = con.execute(
-                """SELECT m.closed,f.earliest_close FROM motions m
-                LEFT JOIN formal_motions f ON f.motion=m.id WHERE m.id=?""",
-                (motion,),
-            ).fetchone()
-            if not item:
-                abort(404)
-            instant = current_instant()
-            if (
-                not item["closed"]
-                and item["earliest_close"]
-                and instant.isoformat() < item["earliest_close"]
-            ):
-                flash("Keep voting open for the full 24-hour voting period.")
-            else:
-                con.execute(
-                    "UPDATE motions SET closed=?, closed_by=? WHERE id=? AND closed IS NULL",
-                    (instant.astimezone(EASTERN).isoformat(), g.person, motion),
-                )
-                flash("Voting closed. Final results are available.")
+        con = db()
+        item = con.execute(
+            """SELECT m.closed,f.earliest_close FROM motions m
+            LEFT JOIN formal_motions f ON f.motion=m.id WHERE m.id=%s""",
+            (motion,),
+        ).fetchone()
+        if not item:
+            abort(404)
+        instant = current_instant()
+        if (
+            not item["closed"]
+            and item["earliest_close"]
+            and instant.isoformat() < item["earliest_close"]
+        ):
+            flash("Keep voting open for the full 24-hour voting period.")
+        else:
+            con.execute(
+                "UPDATE motions SET closed=%s, closed_by=%s WHERE id=%s AND closed IS NULL",
+                (instant.astimezone(EASTERN).isoformat(), g.person, motion),
+            )
+            flash("Voting closed. Final results are available.")
         return redirect(url_for("votes", _anchor=f"motion-{motion}"))

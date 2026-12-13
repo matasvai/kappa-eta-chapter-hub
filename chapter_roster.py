@@ -41,7 +41,7 @@ def records(con, event=None, person=None):
         FROM marks m JOIN events e ON e.id=m.event
         LEFT JOIN changes c ON c.id=(
             SELECT max(ch.id) FROM changes ch WHERE ch.event=m.event AND ch.person=m.person
-        ) WHERE (? IS NULL OR m.event=?) AND (? IS NULL OR m.person=?)""",
+        ) WHERE (%s::integer IS NULL OR m.event=%s) AND (%s::text IS NULL OR m.person=%s)""",
         (event, event, person, person),
     ).fetchall()
 
@@ -49,7 +49,7 @@ def records(con, event=None, person=None):
 def register_roster(app, db, people):
     @app.get("/attendance-roster")
     def attendance_roster():
-        if g.person != "maya":
+        if g.role != "Secretary":
             abort(403)
 
         con = db()
@@ -87,8 +87,24 @@ def register_roster(app, db, people):
                 abort(404)
             term = selected["term"]
             member = None
-        if member and member not in people:
+        if (
+            member
+            and member not in people
+            and (
+                member not in g.accounts
+                or not con.execute(
+                    "select 1 from marks where person=%s limit 1", (member,)
+                ).fetchone()
+            )
+        ):
             abort(404)
+
+        def roll_names(recorded):
+            # Retain historical attendance after someone graduates or leaves.
+            yield from people.items()
+            for person in set(recorded).difference(people):
+                name, role = people[person]
+                yield person, (name + " (archived)", role)
 
         query = request.args.get("q", "").strip()[:100]
         requested_mark = request.args.get("mark", "")
@@ -101,23 +117,23 @@ def register_roster(app, db, people):
             required = {
                 row["person"]
                 for row in con.execute(
-                    "SELECT person FROM event_required WHERE event=?", (event_id,)
+                    "SELECT person FROM event_required WHERE event=%s", (event_id,)
                 )
             }
             rows = []
-            for person, (name, _) in people.items():
+            for person, (name, _) in roll_names(marked):
                 if scoped and person not in required and person not in marked:
                     continue
                 record = marked.get(person)
                 rows.append(
-                    dict(
-                        id=person,
-                        name=name,
-                        required=person in required,
-                        mark=record["value"] if record else "Unmarked",
-                        reason=record["reason"] if record else None,
-                        at=record["at"] if record else None,
-                    )
+                    {
+                        "id": person,
+                        "name": name,
+                        "required": person in required,
+                        "mark": record["value"] if record else "Unmarked",
+                        "reason": record["reason"] if record else None,
+                        "at": record["at"] if record else None,
+                    }
                 )
             sorts = EVENT_SORTS
         else:
@@ -129,9 +145,7 @@ def register_roster(app, db, people):
                 and event["starts"] <= now.strftime("%Y-%m-%dT%H:%M")
             }
             history = [
-                row
-                for row in records(con, person=member)
-                if row["event"] in past and row["person"] in people
+                row for row in records(con, person=member) if row["event"] in past
             ]
             if member:
                 rows = [
@@ -141,15 +155,15 @@ def register_roster(app, db, people):
             else:
                 counts = Counter((row["person"], row["value"]) for row in history)
                 rows = [
-                    dict(
-                        id=person,
-                        name=name,
-                        present=counts[person, "Present"],
-                        late=counts[person, "Late"],
-                        absent=counts[person, "Absent"],
-                        excused=counts[person, "Excused"],
-                    )
-                    for person, (name, _) in people.items()
+                    {
+                        "id": person,
+                        "name": name,
+                        "present": counts[person, "Present"],
+                        "late": counts[person, "Late"],
+                        "absent": counts[person, "Absent"],
+                        "excused": counts[person, "Excused"],
+                    }
+                    for person, (name, _) in roll_names(r["person"] for r in history)
                 ]
                 sorts = PERSON_SORTS
 
@@ -193,7 +207,7 @@ def register_roster(app, db, people):
             selected=selected,
             member=member,
             rows=rows,
-            filters=dict(q=query, mark=mark_filter, sort=sort),
+            filters={"q": query, "mark": mark_filter, "sort": sort},
             sorts=sorts,
             marks=MARKS,
             scoped=scoped,

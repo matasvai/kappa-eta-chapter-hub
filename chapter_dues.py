@@ -1,4 +1,5 @@
 """Entry point for saved chapter dues links."""
+
 from flask import render_template
 
 

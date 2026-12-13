@@ -1,0 +1,16 @@
+.git/
+.github/
+.venv/
+.env*
+.pytest_cache/
+__pycache__/
+.ruff_cache/
+tests/
+scripts/
+supabase/
+evidence/
+manage.py
+run
+README.md
+
+requirements-dev.txt

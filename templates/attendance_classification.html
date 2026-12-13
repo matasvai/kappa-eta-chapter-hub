@@ -34,7 +34,7 @@
 {% endmacro %}
 
 {% macro classification_editor(event, people, required=()) %}
-{% if g.person=='jordan' %}
+{% if g.role == 'President' %}
 <details class="panel editor">
   <summary>Attendance classification {{icon('chevron-down')}}</summary>
   <form method="post" action="{{url_for('classify_meeting',event=event.id)}}">

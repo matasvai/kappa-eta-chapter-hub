@@ -1,16 +1,15 @@
 """Service-hour and meeting-excuse workflows for the chapter pilot."""
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
-import sqlite3
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
-
+from psycopg.errors import UniqueViolation
 
 EASTERN = ZoneInfo("America/New_York")
-REVIEWER = {"service": "riley", "excuse": "maya"}
+REVIEWER = {"service": "Social Service Officer", "excuse": "Secretary"}
 ENDPOINT = {"service": "service", "excuse": "excuses"}
 EXCUSE_EVENT_TYPES = {
     "standard": "Standard event · 24 hours",
@@ -28,13 +27,15 @@ def excuse_window(event, now=None):
         deadline = starts.astimezone(EASTERN) - timedelta(weeks=1)
         label = "one week before"
     else:
-        deadline = (starts.astimezone(timezone.utc) - timedelta(hours=24)).astimezone(EASTERN)
+        deadline = (starts.astimezone(UTC) - timedelta(hours=24)).astimezone(EASTERN)
         label = "24 hours before"
-    late = (now or datetime.now(EASTERN)).astimezone(timezone.utc) > deadline.astimezone(timezone.utc)
+    late = (now or datetime.now(EASTERN)).astimezone(UTC) > deadline.astimezone(UTC)
     stamp = deadline.strftime("%b %-d, %Y at %-I:%M %p %Z")
     message = f"Excuse due {stamp} ({label})."
     if late:
-        message = f"Deadline passed · {stamp} ({label}). You can still submit for review."
+        message = (
+            f"Deadline passed · {stamp} ({label}). You can still submit for review."
+        )
     return {"deadline": deadline, "label": label, "late": late, "message": message}
 
 
@@ -48,57 +49,58 @@ def receipt_timing(entry):
 
 def register_requests(app, db, people):
     app.jinja_env.globals.update(
-        excuse_event_types=EXCUSE_EVENT_TYPES, excuse_window=excuse_window, receipt_timing=receipt_timing
+        excuse_event_types=EXCUSE_EVENT_TYPES,
+        excuse_window=excuse_window,
+        receipt_timing=receipt_timing,
     )
-    with app.app_context():
-        db().executescript("""
-            CREATE TABLE IF NOT EXISTS chapter_requests(
-                id INTEGER PRIMARY KEY,
-                kind TEXT NOT NULL CHECK (kind IN ('service','excuse')),
-                person TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'Pending'
-                    CHECK (status IN ('Pending','Approved','Declined')),
-                event INTEGER REFERENCES events(id),
-                title TEXT,
-                minutes INTEGER,
-                service_date TEXT,
-                details TEXT NOT NULL,
-                submitted_at TEXT NOT NULL,
-                reviewed_by TEXT,
-                reviewed_at TEXT,
-                review_note TEXT,
-                submission_key TEXT NOT NULL,
-                UNIQUE(person, submission_key)
-            );
-            CREATE UNIQUE INDEX IF NOT EXISTS one_open_excuse
-              ON chapter_requests(person,event)
-              WHERE kind='excuse' AND status IN ('Pending','Approved');
-        """)
-        with db() as con:
-            con.execute("BEGIN IMMEDIATE")
-            columns = {row[1] for row in con.execute("PRAGMA table_info(chapter_requests)")}
-            if "excuse_due_at" not in columns:
-                con.execute("ALTER TABLE chapter_requests ADD COLUMN excuse_due_at TEXT")
 
     def records(kind, condition, values):
-        return db().execute(f"""
+        return (
+            db()
+            .execute(
+                f"""
             SELECT q.*, e.title AS meeting, e.starts AS meeting_time FROM chapter_requests q
             LEFT JOIN events e ON e.id=q.event
-            WHERE q.kind=? AND {condition} ORDER BY q.id DESC
-        """, (kind, *values)).fetchall()
+            WHERE q.kind=%s AND {condition} ORDER BY q.id DESC
+        """,
+                (kind, *values),
+            )
+            .fetchall()
+        )
 
     def show(kind, error=None):
         today = datetime.now(EASTERN).date()
-        reviewer = g.person == REVIEWER[kind]
-        mine = records(kind, "q.person=?", (g.person,))
-        events = db().execute("SELECT * FROM events WHERE cancelled_at IS NULL ORDER BY starts DESC,id DESC").fetchall() if kind=="excuse" else []
+        reviewer = g.role == REVIEWER[kind]
+        mine = records(kind, "q.person=%s", (g.person,))
+        events = (
+            db()
+            .execute(
+                "SELECT * FROM events WHERE cancelled_at IS NULL ORDER BY starts DESC,id DESC"
+            )
+            .fetchall()
+            if kind == "excuse"
+            else []
+        )
         selected = request.values.get("event", type=int)
-        return render_template("requests.html", page=ENDPOINT[kind], kind=kind,
-            today=today, people=people, e=None, error=error, mine=mine, meetings=events,
-            selected=selected, officer=reviewer, submission_key=request.form.get("submission_key") or uuid4().hex,
-            queue=records(kind,"q.status='Pending'",()) if reviewer else [],
-            reviewed=records(kind,"q.status!='Pending'",()) if reviewer else [],
-            approved_minutes=sum(r["minutes"] or 0 for r in mine if r["status"]=="Approved"))
+        return render_template(
+            "requests.html",
+            page=ENDPOINT[kind],
+            kind=kind,
+            today=today,
+            people=people,
+            e=None,
+            error=error,
+            mine=mine,
+            meetings=events,
+            selected=selected,
+            officer=reviewer,
+            submission_key=request.form.get("submission_key") or uuid4().hex,
+            queue=records(kind, "q.status='Pending'", ()) if reviewer else [],
+            reviewed=records(kind, "q.status!='Pending'", ()) if reviewer else [],
+            approved_minutes=sum(
+                r["minutes"] or 0 for r in mine if r["status"] == "Approved"
+            ),
+        )
 
     @app.get("/service")
     def service():
@@ -111,7 +113,7 @@ def register_requests(app, db, people):
     @app.post("/service")
     def submit_service():
         title = request.form.get("title", "").strip()
-        service_date = request.form.get("service_date","")
+        service_date = request.form.get("service_date", "")
         try:
             day = date.fromisoformat(service_date)
             hours = Decimal(request.form.get("hours", ""))
@@ -121,41 +123,67 @@ def register_requests(app, db, people):
             if minutes != minutes.to_integral_value():
                 raise ValueError
         except (ValueError, InvalidOperation, OverflowError):
-            return show("service", "Enter a valid service date and up to 24 hours in whole minutes."), 422
+            return show(
+                "service",
+                "Enter a valid service date and up to 24 hours in whole minutes.",
+            ), 422
         if day > datetime.now(EASTERN).date() or not 1 <= len(title) <= 100:
-            return show("service", "Enter the activity name and a date on or before today."), 422
-        return submit("service", title=title, minutes=int(minutes), service_date=day.isoformat())
+            return show(
+                "service", "Enter the activity name and a date on or before today."
+            ), 422
+        return submit(
+            "service", title=title, minutes=int(minutes), service_date=day.isoformat()
+        )
 
     @app.post("/excuses")
     def submit_excuse():
         return submit("excuse", event=request.form.get("event", type=int))
 
     def submit(kind, event=None, title=None, minutes=None, service_date=None):
-        details = request.form.get("details","").strip()
-        key = request.form.get("submission_key","")
+        details = request.form.get("details", "").strip()
+        key = request.form.get("submission_key", "")
         if not 1 <= len(details) <= 600:
             return show(kind, "Add a short description of up to 600 characters."), 422
         if len(key) != 32 or not all(c in "0123456789abcdef" for c in key):
             abort(400)
         try:
-            with db() as con:
-                con.execute("BEGIN IMMEDIATE")
+            con = db()
+            with con.transaction():
                 now = datetime.now(EASTERN)
                 deadline = None
                 if kind == "excuse":
                     meeting = con.execute(
-                        "SELECT starts,excuse_event_type FROM events WHERE id=? AND cancelled_at IS NULL",
+                        "SELECT starts,excuse_event_type FROM events WHERE id=%s AND cancelled_at IS NULL",
                         (event,),
                     ).fetchone()
                     if not meeting:
-                        return show(kind, "Choose a meeting on the chapter calendar."), 422
+                        return show(
+                            kind, "Choose a meeting on the chapter calendar."
+                        ), 422
                     deadline = excuse_window(meeting, now)["deadline"].isoformat()
-                con.execute("""INSERT INTO chapter_requests
+                con.execute(
+                    """INSERT INTO chapter_requests
                     (kind,person,event,title,minutes,service_date,details,submitted_at,submission_key,excuse_due_at)
-                    VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                    (kind,g.person,event,title,minutes,service_date,details,now.isoformat(),key,deadline))
-            flash("Service entry submitted for review." if kind=="service" else "Excuse sent to the Secretary.")
-        except sqlite3.IntegrityError:
+                    VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                    (
+                        kind,
+                        g.person,
+                        event,
+                        title,
+                        minutes,
+                        service_date,
+                        details,
+                        now.isoformat(),
+                        key,
+                        deadline,
+                    ),
+                )
+            flash(
+                "Service entry submitted for review."
+                if kind == "service"
+                else "Excuse sent to the Secretary."
+            )
+        except UniqueViolation:
             # A retried submission or a second open excuse for this meeting.
             flash("You already have an entry for this submission.")
         return redirect(url_for(ENDPOINT[kind]))
@@ -169,36 +197,66 @@ def register_requests(app, db, people):
         return review("excuse", entry)
 
     def review(kind, entry):
-        if g.person != REVIEWER[kind]:
+        if g.role != REVIEWER[kind]:
             abort(403)
         decision = request.form.get("decision")
-        note = request.form.get("note","").strip()
-        if decision not in ("Approved","Declined") or len(note)>300:
+        note = request.form.get("note", "").strip()
+        if decision not in ("Approved", "Declined") or len(note) > 300:
             abort(400)
-        if decision=="Declined" and not note:
-            return show(kind, "Add a note so the member knows why the entry was declined."), 422
-        with db() as con:
-            con.execute("BEGIN IMMEDIATE")
-            item = con.execute("SELECT * FROM chapter_requests WHERE id=? AND kind=?", (entry,kind)).fetchone()
-            if not item:
-                abort(404)
-            if item["status"]!="Pending":
-                flash("This entry has already been reviewed.")
-                return redirect(url_for(ENDPOINT[kind]))
-            if kind=="excuse" and decision=="Approved" and con.execute(
-                "SELECT cancelled_at FROM events WHERE id=?", (item["event"],)).fetchone()[0]:
-                return show(kind, "This meeting was cancelled. Close the request with a note."), 422
-            now = datetime.now(EASTERN).isoformat()
-            con.execute("""UPDATE chapter_requests SET status=?,reviewed_by=?,reviewed_at=?,review_note=?
-                WHERE id=?""",(decision,g.person,now,note,entry))
-            if kind=="excuse" and decision=="Approved":
-                mark = con.execute("SELECT value FROM marks WHERE event=? AND person=?",
-                    (item["event"],item["person"])).fetchone()
-                previous = mark["value"] if mark else "Unmarked"
-                if previous not in ("Present","Late","Excused"):
-                    con.execute("INSERT OR REPLACE INTO marks VALUES(?,?,?)",(item["event"],item["person"],"Excused"))
-                    con.execute("""INSERT INTO changes(event,person,actor,previous,value,reason,at)
-                        VALUES(?,?,?,?,?,?,?)""",(item["event"],item["person"],g.person,previous,"Excused",
-                        "Excuse approval recorded by the Secretary",now))
+        if decision == "Declined" and not note:
+            return show(
+                kind, "Add a note so the member knows why the entry was declined."
+            ), 422
+        con = db()
+        item = con.execute(
+            "SELECT * FROM chapter_requests WHERE id=%s AND kind=%s", (entry, kind)
+        ).fetchone()
+        if not item:
+            abort(404)
+        if item["person"] == g.person:
+            abort(403)
+        if item["status"] != "Pending":
+            flash("This entry has already been reviewed.")
+            return redirect(url_for(ENDPOINT[kind]))
+        if (
+            kind == "excuse"
+            and decision == "Approved"
+            and con.execute(
+                "SELECT cancelled_at FROM events WHERE id=%s", (item["event"],)
+            ).fetchone()["cancelled_at"]
+        ):
+            return show(
+                kind, "This meeting was cancelled. Close the request with a note."
+            ), 422
+        now = datetime.now(EASTERN).isoformat()
+        con.execute(
+            """UPDATE chapter_requests SET status=%s,reviewed_by=%s,reviewed_at=%s,review_note=%s
+            WHERE id=%s""",
+            (decision, g.person, now, note, entry),
+        )
+        if kind == "excuse" and decision == "Approved":
+            mark = con.execute(
+                "SELECT value FROM marks WHERE event=%s AND person=%s",
+                (item["event"], item["person"]),
+            ).fetchone()
+            previous = mark["value"] if mark else "Unmarked"
+            if previous not in ("Present", "Late", "Excused"):
+                con.execute(
+                    "INSERT INTO marks VALUES(%s,%s,%s) ON CONFLICT(event,person) DO UPDATE SET value=excluded.value",
+                    (item["event"], item["person"], "Excused"),
+                )
+                con.execute(
+                    """INSERT INTO changes(event,person,actor,previous,value,reason,at)
+                    VALUES(%s,%s,%s,%s,%s,%s,%s)""",
+                    (
+                        item["event"],
+                        item["person"],
+                        g.person,
+                        previous,
+                        "Excused",
+                        "Excuse approval recorded by the Secretary",
+                        now,
+                    ),
+                )
         flash("Review saved.")
         return redirect(url_for(ENDPOINT[kind]))

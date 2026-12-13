@@ -1,32 +1,22 @@
-{% extends 'base.html' %}
-{% from 'components.html' import icon, token with context %}
-{% block content %}
-<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Kappa Eta</div><h1>Chapter sign-in</h1></div></div>
-<section class="panel">
-  <div class="panelhead"><h2>Choose a demo account</h2></div>
-  <div class="bodycopy">
-    <p>Explore the workspace with a fictional account. The account you choose determines which tools are available.</p>
-    <form method="post" action="/login">
-      {{ token() }}
-      {% if next_path %}<input type="hidden" name="next" value="{{ next_path }}">{% endif %}
-      <div class="login-choices">
-        {% for person, name, label, detail in (
-          ('alex', 'Alex Morgan', 'Member', 'Chapter calendar, check-in and personal attendance'),
-          ('maya', 'Maya Chen', 'Secretary', 'Attendance roster, QR check-in and meeting minutes'),
-          ('avery', 'Avery Reed', 'Alumni', 'Chapter updates, public events and ways to help')
-        ) %}
-        {% if not next_path or person != 'avery' %}
-        <button type="submit" class="login-choice" name="person" value="{{ person }}">
-          <span><strong>{{ label }}</strong><small>{{ name }} · {{ detail }}</small></span>{{ icon('arrow-right') }}
-        </button>
-        {% endif %}
-        {% endfor %}
-      </div>
-    </form>
-  </div>
-</section>
-<section class="panel login-note">
-  <div class="panelhead"><h2>Chapter accounts for launch</h2></div>
-  <div class="bodycopy"><p>The chapter would invite active members and verified alumni by email. The roster would determine access after email verification. Alumni can use a personal email address.</p><a class="textlink" href="/public">Visit the public site {{ icon('arrow-right') }}</a></div>
-</section>
+{% extends 'gate.html' %}
+{% block form %}
+<h1>Sign in</h1>
+<p>{{'Sign in to return to your meeting and confirm attendance.' if next_path else 'For chapter members, officers, and alumni.'}}</p>
+{% if error %}<p role="alert" class="gate-alert">{{error}}</p>{% endif %}
+{% if unavailable %}
+<p class="gate-alert" role="alert">Chapter accounts are temporarily offline. Please try again later.</p>
+{% else %}
+<form method="post" action="/login">
+  {{token()}}
+  {% if next_path %}<input type="hidden" name="next" value="{{next_path}}">{% endif %}
+  <label>Email address<input type="email" name="email" required autocomplete="username" maxlength="254" value="{{request.form.get('email','')}}"></label>
+  <label>Password<input type="password" name="password" required autocomplete="current-password" maxlength="256"></label>
+  <button class="btn orange" type="submit">{{'Continue to check-in' if next_path else 'Sign in'}} {{icon('arrow-right')}}</button>
+</form>
+{% if next_path %}<script src="/static/qr-return.js"></script>{% endif %}
+<details class="gate-help">
+  <summary>Need access or a new password? {{icon('chevron-down')}}</summary>
+  <p>Ask your chapter administrator for a private link. Open it on your device and use the same email address you gave them.</p>
+</details>
+{% endif %}
 {% endblock %}

@@ -23,21 +23,12 @@
 </div>
 {% if view=='guide' %}
 <div class="stack">
-  <section class="panel">
-    <div class="panelhead"><h2>Try both views</h2>{{icon('calendar-check')}}</div>
-    <div class="bodycopy">
-      <p>Open a QR code as Maya Chen, switch to Alex Morgan to check in, then return to Maya to see the new arrival on the same roll.</p>
-      <form action="{{url_for('start_qr_example')}}" method="post">
-        {{token()}}<button class="btn orange" type="submit">{{'Resume walkthrough' if demo_started else 'Start with the Secretary'}} {{icon('arrow-right')}}</button>
-      </form>
-    </div>
-  </section>
   <div class="qr-columns">
     <section class="panel">
       <div class="panelhead"><h2>Secretary</h2>{{icon('clipboard-list')}}</div>
       <div class="bodycopy"><ol class="qr-steps">
         <li>Open check-in at the meeting and display its code in the room.</li>
-        <li>Refresh arrivals to see names and timestamps. Close or rotate the code when needed. Each code expires after 10 minutes.</li>
+        <li>Watch new arrivals appear below the code. Close or rotate the code when needed. Each code expires after 10 minutes.</li>
         <li>Use the attendance roster to review marks and make corrections.</li>
       </ol></div>
     </section>
@@ -50,6 +41,11 @@
       </ol></div>
     </section>
   </div>
+  {% if g.role!='Secretary' %}
+  <a class="taskrow panel" href="/calendar">{{icon('calendar-days')}}<span><strong>Open an event</strong><small>Choose “Enter check-in code” when the Secretary opens attendance.</small></span>{{icon('arrow-right')}}</a>
+  {% elif not events %}
+  <p class="bodycopy panel">Your next chapter meeting will appear here once the President publishes it.</p>
+  {% endif %}
   {% if events %}
   <section class="panel">
     <div class="panelhead"><h2>Run check-in for a chapter event</h2></div>
@@ -58,7 +54,6 @@
     {% endfor %}
   </section>
   {% endif %}
-  {% if pages_demo %}<p class="bodycopy">GitHub Pages uses one demo database per browser. Use the walkthrough buttons for both views in this browser. A live chapter rollout would use verified accounts and a shared attendance register so phones and the Secretary see the same arrivals.</p>{% endif %}
 </div>
 {% elif view=='secretary' %}
 <div class="qr-columns">
@@ -87,22 +82,15 @@
       </div>
       {% if active %}<small>Generating a new code cancels the previous code.</small>{% endif %}
       {% endif %}
-      {% if practice and active %}
-        <form action="{{url_for('qr_practice_role',event=meeting.id,role='member')}}" method="post">
-          {{token()}}<button class="btn secondary" id="try-member-view" type="submit">Try as Alex Morgan {{icon('arrow-right')}}</button>
-        </form>
-      {% endif %}
-      {% if pages_demo and active %}<small>To try both views here, use this browser. A different phone opens its own copy of the Pages demo.</small>{% endif %}
       {% if active %}<a class="textlink" id="member-scan-link" href="{{scan_link}}">Open member check-in {{icon('arrow-right')}}</a>{% endif %}
     </div>
   </section>
-  <section class="panel">
+  <section class="panel" id="arrival-panel">
     <div class="panelhead"><h2>QR arrivals</h2>{{status(arrivals|length ~ ' checked in')}}</div>
-    {% for arrival in arrivals %}
-      <div class="summaryrow qr-arrival"><span><strong>{{people[arrival.person][0]}}</strong><br><time datetime="{{arrival.at}}">{{arrival.at|date('%-I:%M:%S %p')}} ET</time></span>{{status(arrival.mark)}}</div>
-    {% else %}
-      <div class="bodycopy"><p>Member names and check-in times appear here after each confirmation.</p></div>
-    {% endfor %}
+    <div id="arrival-list" aria-live="polite">
+    {% include 'arrival_rows.html' %}
+    </div>
+    {% if active %}<small id="watch-status" class="watch-status">Updating every 8 seconds</small>{% endif %}
     <div class="bodycopy qr-controls">
       <a class="btn secondary" href="{{url_for('qr_secretary',event=meeting.id)}}">Refresh arrivals</a>
       <a class="btn secondary" href="/attendance-roster?event={{meeting.id}}">Full attendance roster {{icon('arrow-right')}}</a>
@@ -110,13 +98,35 @@
   </section>
 </div>
 {% if active %}
-<script>
+<script nonce="{{g.script_nonce}}">
   const expiration = Date.parse({{expiry.isoformat()|tojson}});
+  const watch = window.setInterval(async () => {
+    if (Date.now() >= expiration) { clearInterval(watch); return; }
+    if (document.hidden || watchPending) return;
+    watchPending = true;
+    try {
+      const result = await fetch(window.location.pathname + '/arrivals', {cache:'no-store'});
+      if (result.redirected || !result.ok) { clearInterval(watch); location.reload(); return; }
+      const roll = await result.json();
+      if (roll.expiry !== expiration) { clearInterval(watch); location.reload(); return; }
+      if (roll.version !== latest) {
+        document.getElementById('arrival-list').innerHTML = roll.html;
+        document.querySelector('#arrival-panel .status').lastChild.textContent = roll.total + ' checked in';
+        latest = roll.version;
+      }
+      document.getElementById('watch-status').textContent = 'Updating every 8 seconds';
+    } catch {
+      document.getElementById('watch-status').textContent = 'Reconnecting to the roster…';
+    } finally { watchPending = false; }
+  },8000);
+  let watchPending = false;
+  let latest = '';
   const hideExpiredQR = () => {
     if (Date.now() < expiration) return;
+    document.getElementById('watch-status').textContent = 'Check-in closed';
     document.getElementById('live-code').hidden = true;
     document.getElementById('expired-code').hidden = false;
-    for (const id of ['try-member-view', 'member-scan-link', 'close-check-in']) {
+    for (const id of ['member-scan-link', 'close-check-in']) {
       const control = document.getElementById(id);
       if (control) control.hidden = true;
     }
@@ -129,10 +139,8 @@
 <section class="panel">
   <div class="panelhead"><h2>Event unavailable</h2></div>
   <div class="bodycopy">
-    {% if pages_demo %}<p>The GitHub Pages demo keeps events in each browser. Try the member and Secretary views together in this browser.</p>
-    <a class="btn primary" href="{{url_for('qr_attendance')}}">Open the walkthrough {{icon('arrow-right')}}</a>
-    {% else %}<p>Ask the Secretary to verify the event and display a new QR code.</p>
-    <a class="btn secondary" href="/calendar">Open chapter calendar {{icon('arrow-right')}}</a>{% endif %}
+    <p>Ask the Secretary to verify the event and display a new QR code.</p>
+    <a class="btn secondary" href="/calendar">Open chapter calendar {{icon('arrow-right')}}</a>
   </div>
 </section>
 {% else %}
@@ -150,19 +158,16 @@
       {% elif active %}
         <form action="{{url_for('qr_member',event=meeting.id)}}" method="post">
           {{token()}}
-          <label>Check-in code<input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" value="{{code}}" required placeholder="E.g. 83AC-DB11-0123"></label>
+          <label>Check-in code<input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required placeholder="E.g. 83AC-DB11-0123"></label>
           <p>Confirm when you’re at the event. You can type the displayed code if your camera has trouble scanning.</p>
           <button class="btn orange" type="submit">Confirm check-in {{icon('circle-check')}}</button>
         </form>
       {% else %}
         <p>Check-in is closed. Ask the Secretary to open a new code.</p>
-        {% if pages_demo %}<p>The code from a separate phone or browser belongs to that browser’s demo. Use both views in this browser to run the walkthrough.</p>{% endif %}
       {% endif %}
-      {% if practice %}<form action="{{url_for('qr_practice_role',event=meeting.id,role='secretary')}}" method="post">
-        {{token()}}<button class="btn secondary" type="submit">Back to Secretary view {{icon('arrow-right')}}</button>
-      </form>{% endif %}
     </div>
   </section>
 </div>
+<script src="/static/qr-return.js"></script>
 {% endif %}
 {% endblock %}

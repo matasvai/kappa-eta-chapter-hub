@@ -1,0 +1,213 @@
+/* Shared accounts and the chapter entrance. Keep form geometry consistent with the Hub. */
+[hidden] { display: none !important; }
+.account form p {
+  color: var(--ts-muted-ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.account form a {
+  display: block;
+  padding: 11px 15px;
+  border-top: 1px solid var(--ts-border);
+}
+.account form a:hover { background: var(--selected); }
+.account form button { min-height: 46px; }
+.account summary > span:nth-child(2) {
+  max-width: min(35vw, 19rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gate {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+.gate-header,
+.gate footer,
+.gate-main {
+  width: min(calc(100% - var(--pad) * 2), 1140px);
+  margin-inline: auto;
+}
+.gate-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 22px;
+  border-bottom: 1px solid var(--ts-border);
+}
+.gate-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 23px;
+  font-weight: 750;
+  letter-spacing: -.04em;
+}
+.gate-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.24fr) minmax(365px, 1fr);
+  padding: 0;
+  margin-block: auto;
+  background: var(--ts-surface);
+  border: 1px solid var(--ts-border);
+}
+.gate-landscape {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--rail-surface);
+  border-right: 1px solid var(--ts-border);
+}
+.gate-landscape > div {
+  flex: 1;
+  padding: clamp(30px, 4vw, 58px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.gate-landscape h2 {
+  margin: 4px 0 0;
+  font-weight: 700;
+  font-size: clamp(46px, 5.5vw, 80px);
+  letter-spacing: -.065em;
+  line-height: 1.14;
+}
+.gate-landscape p,
+.gate-form > p {
+  margin: 9px 0 0;
+  color: var(--ts-muted-ink);
+}
+.gate-landscape p.eyebrow {
+  margin: 0;
+  color: var(--ts-accent);
+}
+.gate-landscape img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  display: block;
+}
+.gate-form {
+  align-self: center;
+  padding: clamp(28px, 4.3vw, 64px);
+  min-width: 0;
+}
+.gate-form h1 {
+  font-size: clamp(34px, 3vw, 44px);
+  margin: 0;
+}
+.gate-form form { margin: 28px 0 20px; }
+.gate-form label { margin: 0 0 18px; }
+.gate-form input { min-height: 49px; margin-top: 6px; }
+.gate-form small {
+  display: block;
+  font-weight: 400;
+  font-size: 13px;
+  margin-top: 4px;
+  color: var(--ts-muted-ink);
+}
+.gate-form .btn {
+  width: 100%;
+  justify-content: center;
+  min-height: 49px;
+  margin-top: 8px;
+}
+.gate-help { border-top: 1px solid var(--ts-border); }
+.gate-help summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  min-height: 48px;
+  padding-top: 12px;
+  font-weight: 600;
+  color: var(--theme-secondary);
+  list-style: none;
+}
+.gate-help p { margin: 8px 0 0; font-size: 14px; color: var(--ts-muted-ink); }
+.gate footer { margin-block: 0; padding-block: 24px; }
+.gate-header { margin-bottom: clamp(22px, 5vh, 70px); }
+.gate footer { margin-top: clamp(22px, 5vh, 70px); }
+.gate-alert,
+.gate-form .gate-alert {
+  margin-block: 18px 12px;
+  padding: 12px 16px;
+  background: var(--input-surface);
+  border-left: 3px solid var(--ts-accent);
+  color: var(--ts-ink);
+}
+.access-columns { align-items: start; }
+.access-columns > *, .access-columns .feed > div { min-width: 0; }
+.access-entry { border-top: 1px solid var(--ts-border); }
+.access-entry summary {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  list-style: none;
+}
+.access-entry summary:hover { background: var(--selected); }
+.access-entry[open] > summary > .icon,
+.gate-help[open] > summary > .icon { transform: rotate(180deg); }
+.access-entry summary small {
+  display: block;
+  color: var(--ts-muted-ink);
+  font-size: 13px;
+}
+.access-entry span, .share-link h2, .access-columns { overflow-wrap: anywhere; }
+.access-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.access-actions button, .access-actions a { min-height: 44px; }
+.share-link { margin-bottom: 22px; border-top: 3px solid var(--ts-accent); }
+.share-link .bodycopy p, .access-entry .bodycopy > p { margin-top: 0; }
+.access-note, .pause-access p, .watch-status { font-size: 14px; color: var(--ts-muted-ink); }
+.access-note { margin: 16px 0 0; }
+.watch-status { display: block; padding: 12px 22px 0; }
+.pause-access { margin-top: 18px; border-top: 1px solid var(--ts-border); }
+.pause-access summary { min-height: 44px; padding-top: 15px; font-size: 14px; }
+@media (max-width: 800px) {
+  .gate-main { max-width: 520px; grid-template-columns: 1fr; }
+  .gate-landscape { position: relative; border-right: none; }
+  .gate-landscape > div { padding: 16px 22px; }
+  .gate-landscape .eyebrow { font-size: 10px; }
+  .gate-landscape h2 { font-size: 32px; }
+  .gate-landscape p:last-child { display: none; }
+  .gate-landscape img { height: clamp(80px, 23vw, 150px); aspect-ratio: auto; object-position: 50% 60%; }
+  .gate-form { padding: 22px; }
+  .gate-form form { margin: 20px 0 16px; }
+  .gate-header, .gate footer { max-width: 520px; padding-block: 14px; margin-block: 0 18px; }
+  .gate-brand { font-size: 20px; gap: 8px; }
+  .gate-brand img { width: 32px; height: 32px; }
+  .gate footer { margin-block: 20px 0; }
+}
+@media (max-width: 520px) {
+  .access-entry summary { padding: 14px; gap: 8px; }
+  .access-actions > .btn { width: 100%; justify-content: center; }
+  .gate-header .textlink { font-size: 14px; gap: 4px; }
+  .gate-header .icon { width: 16px; }
+  .account form { max-width: calc(100vw - 36px); }
+}
+
+.access-columns details.editor form { min-width: 0; }
+.access-columns details.editor select { max-width: 100%; }
+@media (max-width: 900px) {
+  .access-columns { display: flex; flex-direction: column; }
+  .access-list, .access-invite { display: contents; }
+  .access-columns .panel { width: 100%; }
+  .access-invite .panel:first-child { order: -1; }
+}
+
+/* Allow long member names and user-entered titles to wrap on small phones. */
+.skip:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; padding: 0; }
+.topbar { gap: 12px; }
+.topbar .crumb { white-space: nowrap; }
+.feed, .panel, .feature-copy, .notice, .summaryrow { overflow-wrap: anywhere; }
+.feed > div, .panelhead > div, .summaryrow > span, .access-actions > * { min-width: 0; }
+@media (max-width: 425px) {
+  .topbar .crumb b, .topbar .crumb svg { display: none; }
+  .topbar .account summary > span:nth-child(2) { max-width: 43vw; }
+}

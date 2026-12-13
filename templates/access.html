@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token, status with context %}
+{% block content %}
+<a class="back" href="/settings">{{icon('chevron-left')}}Settings</a>
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Administration</div><h1>Chapter access</h1></div></div>
+{% if error %}<p class="gate-alert" role="alert">{{error}}</p>{% endif %}
+{% if link %}
+<section class="panel share-link" aria-labelledby="share-heading">
+  <div class="panelhead"><h2 id="share-heading">{{'Password reset' if purpose=='reset' else 'Invitation'}} for {{recipient}}</h2></div>
+  <div class="bodycopy">
+    <p>Share this link privately with the recipient. It works once for their email and expires in {{'30 minutes' if purpose=='reset' else '7 days'}}. No email was sent.</p>
+    <label>Private link<input id="private-link" readonly value="{{link}}" autocomplete="off"></label>
+    <div class="access-actions">
+      <button type="button" class="btn primary" id="copy-link">Copy link</button>
+      <a class="btn secondary" href="/settings/access">Done</a>
+      <span role="status" id="copied"></span>
+    </div>
+  </div>
+</section>
+<script nonce="{{g.script_nonce}}">
+  document.getElementById('copy-link').addEventListener('click', async ()=>{
+    const node=document.getElementById('private-link');
+    node.select();
+    try {
+      await navigator.clipboard.writeText(node.value);
+      document.getElementById('copied').textContent='Copied';
+    } catch {
+      document.getElementById('copied').textContent='Select Copy on your device.';
+    }
+  });
+</script>
+{% endif %}
+<div class="columns access-columns">
+  <div class="stack access-list">
+  <section class="panel">
+    <div class="panelhead"><h2>Accounts</h2><small>{{rows|length}} total</small></div>
+    {% for row in rows %}
+    <details class="access-entry">
+      <summary>
+        <span><strong>{{row.name}}</strong><small>{{row.role}}{{' · Administrator' if row.is_admin}}</small></span>
+        {{status('Paused' if not row.active else 'Active' if row.activated_at else 'Invited' if row.has_link else 'Needs link',not row.activated_at or not row.active)}}
+        {{icon('chevron-down')}}
+      </summary>
+      <div class="bodycopy">
+        <p>{{row.email}}</p>
+        {% if not row.is_admin %}
+        <form method="post" action="/settings/access">
+          {{token()}}<input type="hidden" name="person" value="{{row.id}}">
+          {% if row.active %}
+          <label>Chapter role<select name="role">{% for role in roles %}<option {{'selected' if role==row.role}}>{{role}}</option>{% endfor %}</select></label>
+          <div class="access-actions">
+            <button class="btn primary" name="action" value="role">Save role</button>
+            <button class="btn secondary" name="action" value="link">{{'Create reset link' if row.activated_at else 'New invite link'}}</button>
+            {% if row.has_link %}<button class="btn secondary" name="action" value="revoke">Revoke link</button>{% endif %}
+          </div>
+          <details class="pause-access">
+            <summary>Pause access</summary>
+            <p>This signs {{row.name}} out everywhere and hides them from the active roster. Their records stay in the chapter archive.</p>
+            <button class="btn secondary" name="action" value="disable">Confirm pause</button>
+          </details>
+          {% else %}
+            <button class="btn secondary" name="action" value="enable">Restore access</button>
+          {% endif %}
+        </form>
+        {% else %}
+        <a class="textlink" href="/settings#password">Manage your password {{icon('arrow-right')}}</a>
+        {% endif %}
+      </div>
+    </details>
+    {% endfor %}
+  </section>
+  <section class="panel">
+    <div class="panelhead"><h2>Administration</h2>{{icon('sliders-horizontal')}}</div>
+    <details class="editor">
+      <summary>Change my chapter role {{icon('chevron-down')}}</summary>
+      <form method="post" action="/settings/administrator">
+        {{token()}}
+        <p>Your role determines which officer tools you can use. You keep administrator access and your other devices sign out.</p>
+        <label>My chapter role<select name="role">{% for role in roles if role!='Alumni' %}<option {{'selected' if role==g.role}}>{{role}}</option>{% endfor %}</select></label>
+        <input type="hidden" name="username" autocomplete="username" value="{{g.email}}">
+        <label>Current password<input type="password" name="current" required autocomplete="current-password" maxlength="256"></label>
+        <button class="btn secondary" name="action" value="office">Update my role</button>
+      </form>
+    </details>
+    <details class="editor">
+      <summary>Transfer administration {{icon('chevron-down')}}</summary>
+      {% set eligible=[] %}
+      {% for row in rows if row.active and row.activated_at and not row.is_admin and row.role not in ('Alumni','Member') %}
+        {% set _=eligible.append(row) %}
+      {% endfor %}
+      {% if eligible %}
+      <form method="post" action="/settings/administrator">
+        {{token()}}
+        <p>The new administrator will manage invitations, passwords, and roles. Both of you will be signed out. Your chapter roles stay the same.</p>
+        <label>Incoming administrator<select name="successor" required>
+          <option value="">Choose an active officer</option>
+          {% for row in eligible %}<option value="{{row.id}}">{{row.name}} · {{row.role}} · {{row.email}}</option>{% endfor %}
+        </select></label>
+        <input type="hidden" name="username" autocomplete="username" value="{{g.email}}">
+        <label>Current password<input type="password" name="current" required autocomplete="current-password" maxlength="256"></label>
+        <label class="verify-roster"><input type="checkbox" name="confirm" value="yes" required> I understand that I will lose administrator access.</label>
+        <button class="btn secondary" name="action" value="transfer">Transfer administration</button>
+      </form>
+      {% else %}<p class="bodycopy">Invite another officer first. They can take over after activating their account.</p>{% endif %}
+    </details>
+  </section>
+  </div>
+  <div class="stack access-invite">
+    <section class="panel">
+      <div class="panelhead"><h2>Invite someone</h2>{{icon('users')}}</div>
+      <form class="bodycopy" method="post" action="/settings/access">
+        {{token()}}
+        <label>Full name<input name="name" required maxlength="80" autocomplete="off" value="{{request.form.get('name','') if error}}"></label>
+        <label>Email address<input type="email" name="email" required maxlength="254" autocomplete="off" value="{{request.form.get('email','') if error}}"></label>
+        <label>Chapter role<select name="role">{% for role in roles %}<option>{{role}}</option>{% endfor %}</select></label>
+        <button class="btn orange" name="action" value="invite">Create invite link {{icon('arrow-right')}}</button>
+        <p class="access-note">Verify the person and their role first. Share the one-time link directly with them.</p>
+      </form>
+    </section>
+    {% if changes %}
+    <section class="panel">
+      <div class="panelhead"><h2>Recent changes</h2></div>
+      {% for change in changes %}
+      <div class="feed"><div><strong>{{change.subject}}</strong><p>{{change.action}}</p>
+      <small>{{change.actor}} · {{change.at.astimezone(chapter_zone).strftime('%b %-d · %-I:%M %p %Z')}}</small></div></div>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

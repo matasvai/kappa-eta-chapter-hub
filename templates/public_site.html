@@ -18,7 +18,7 @@
       <nav aria-label="Public navigation">
         <a href="#calendar">Calendar</a>
         <a href="#newsletter">Newsletter</a>
-        <a class="btn secondary" href="/login">Sign in</a>
+        <a class="btn secondary" href="{{ '/' if g.person else '/login' }}">{{ 'My workspace' if g.person else 'Sign in' }}</a>
       </nav>
     </div>
   </header>
@@ -86,7 +86,7 @@
         {% else %}<p class="panel empty">The first issue is in the works.</p>{% endfor %}
       </section>
     </div>
-    <footer><span>Alpha Tau Omega · Kappa Eta · Florida Tech</span><span class="pilot">Demo · Sample events and newsletters</span></footer>
+    <footer><span>Alpha Tau Omega · Kappa Eta · Florida Tech</span><span class="pilot">Chapter beta</span></footer>
   </main>
 </body>
 </html>

@@ -1,13 +1,9 @@
 """Checks the six bylaw limits against independent expectations."""
 
-import sys
 import unittest
 from datetime import date
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from attendance_policy import attendance_warnings, current_term
-
 
 NOW = "2026-12-10T19:00"
 TERM = "Fall 2026"

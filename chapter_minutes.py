@@ -1,10 +1,8 @@
 """Versioned chapter meeting minutes and their PDF attachments."""
 
-from base64 import b64decode
-from binascii import Error as Base64Error
+import re
 from datetime import datetime
 from io import BytesIO
-import re
 from zoneinfo import ZoneInfo
 
 from flask import (
@@ -21,29 +19,15 @@ from werkzeug.utils import secure_filename
 
 EASTERN = ZoneInfo("America/New_York")
 PDF_LIMIT = 1024 * 1024
-# The static demo serializes each upload as URL-encoded base64.
-UPLOAD_FORM_LIMIT = 4 * PDF_LIMIT + 64_000
+UPLOAD_FORM_LIMIT = PDF_LIMIT + 64_000
 
 
 def submitted_pdf():
-    """Read a native form upload or its equivalent in the browser demo."""
-    encoded = request.form.get("pdf_data")
-    if request.form.get("pdf_oversize"):
-        raise ValueError("Choose a PDF of 1 MB or less.")
-    if encoded is not None:
-        if len(encoded) > ((PDF_LIMIT + 2) // 3) * 4:
-            raise ValueError("Choose a PDF of 1 MB or less.")
-        try:
-            data = b64decode(encoded, validate=True)
-        except Base64Error as error:
-            raise ValueError("Choose a PDF file and try again.") from error
-        name = request.form.get("pdf_name", "")
-    else:
-        upload = request.files.get("pdf")
-        if not upload or not upload.filename:
-            return None
-        name = upload.filename
-        data = upload.stream.read(PDF_LIMIT + 1)
+    upload = request.files.get("pdf")
+    if not upload or not upload.filename:
+        return None
+    name = upload.filename
+    data = upload.stream.read(PDF_LIMIT + 1)
     if len(data) > PDF_LIMIT:
         raise ValueError("Choose a PDF of 1 MB or less.")
     if (
@@ -57,30 +41,6 @@ def submitted_pdf():
 
 
 def register_minutes(app, db, people):
-    with app.app_context():
-        with db() as con:
-            con.execute("BEGIN IMMEDIATE")
-            con.execute("""
-                CREATE TABLE IF NOT EXISTS minutes_pdfs (
-                    id INTEGER PRIMARY KEY, name TEXT NOT NULL, data BLOB NOT NULL
-                )
-            """)
-            con.execute("""
-                CREATE TABLE IF NOT EXISTS meeting_minutes (
-                    event INTEGER NOT NULL REFERENCES events(id),
-                    revision INTEGER NOT NULL,
-                    state TEXT NOT NULL CHECK(state IN ('Draft','Published')),
-                    body TEXT NOT NULL, author TEXT NOT NULL, saved_at TEXT NOT NULL,
-                    pdf INTEGER REFERENCES minutes_pdfs(id),
-                    PRIMARY KEY(event,revision)
-                )
-            """)
-            if "pdf" not in {
-                row["name"] for row in con.execute("PRAGMA table_info(meeting_minutes)")
-            }:
-                con.execute(
-                    "ALTER TABLE meeting_minutes ADD COLUMN pdf INTEGER REFERENCES minutes_pdfs(id)"
-                )
 
     @app.url_value_preprocessor
     def allow_pdf_form(endpoint, _values):
@@ -92,7 +52,7 @@ def register_minutes(app, db, people):
         event=None, error=None, edited_body=None, submitted_revision=None
     ):
         con = db()
-        secretary = g.person == "maya"
+        secretary = g.role == "Secretary"
         meetings = (
             con.execute(
                 "SELECT id,title,starts FROM events ORDER BY starts DESC,id DESC"
@@ -103,7 +63,7 @@ def register_minutes(app, db, people):
         archive = con.execute(
             """SELECT e.id,e.title,e.starts,m.state,m.saved_at FROM events e
             JOIN meeting_minutes m ON e.id=m.event WHERE m.revision=(
-                SELECT max(n.revision) FROM meeting_minutes n WHERE n.event=e.id AND (? OR n.state='Published'))
+                SELECT max(n.revision) FROM meeting_minutes n WHERE n.event=e.id AND (%s OR n.state='Published'))
             ORDER BY e.starts DESC,e.id DESC""",
             (secretary,),
         ).fetchall()
@@ -111,14 +71,14 @@ def register_minutes(app, db, people):
         versions = []
         if event is not None:
             selected = con.execute(
-                "SELECT id,title,starts FROM events WHERE id=?", (event,)
+                "SELECT id,title,starts FROM events WHERE id=%s", (event,)
             ).fetchone()
             if not selected:
                 abort(404)
             versions = con.execute(
                 """SELECT m.*,p.name AS pdf_name FROM meeting_minutes m
                 LEFT JOIN minutes_pdfs p ON p.id=m.pdf
-                WHERE m.event=? AND (? OR m.state='Published')
+                WHERE m.event=%s AND (%s OR m.state='Published')
                 ORDER BY m.revision DESC""",
                 (event, secretary),
             ).fetchall()
@@ -143,7 +103,7 @@ def register_minutes(app, db, people):
 
     @app.errorhandler(413)
     def minutes_form_too_large(error):
-        if request.endpoint == "save_minutes" and g.person == "maya":
+        if request.endpoint == "save_minutes" and g.role == "Secretary":
             return render_minutes(
                 request.view_args["event"], "Choose a PDF of 1 MB or less."
             ), 413
@@ -165,8 +125,8 @@ def register_minutes(app, db, people):
             .execute(
                 """SELECT p.name,p.data FROM meeting_minutes m
             JOIN minutes_pdfs p ON p.id=m.pdf
-            WHERE m.event=? AND m.revision=? AND (m.state='Published' OR ?)""",
-                (event, revision, g.person == "maya"),
+            WHERE m.event=%s AND m.revision=%s AND (m.state='Published' OR %s)""",
+                (event, revision, g.role == "Secretary"),
             )
             .fetchone()
         )
@@ -185,7 +145,7 @@ def register_minutes(app, db, people):
 
     @app.post("/minutes/<int:event>")
     def save_minutes(event):
-        if g.person != "maya":
+        if g.role != "Secretary":
             abort(403)
         revision = request.form.get("revision", type=int)
         body = request.form.get("body", "").strip()
@@ -206,62 +166,62 @@ def register_minutes(app, db, people):
                 event, "Keep the meeting notes within 6,000 characters.", body, revision
             ), 422
 
-        with db() as con:
-            con.execute("BEGIN IMMEDIATE")
-            if not con.execute("SELECT id FROM events WHERE id=?", (event,)).fetchone():
-                abort(404)
-            current = con.execute(
-                "SELECT * FROM meeting_minutes WHERE event=? ORDER BY revision DESC LIMIT 1",
-                (event,),
+        con = db()
+        if not con.execute("SELECT id FROM events WHERE id=%s", (event,)).fetchone():
+            abort(404)
+        current = con.execute(
+            "SELECT * FROM meeting_minutes WHERE event=%s ORDER BY revision DESC LIMIT 1",
+            (event,),
+        ).fetchone()
+        existing_revision = current["revision"] if current else 0
+        current_pdf = current["pdf"] if current else None
+        keep_pdf = None if remove_pdf else current_pdf
+        if not body and not (attachment or keep_pdf):
+            return render_minutes(
+                event, "Enter meeting notes or attach a PDF.", body, revision
+            ), 422
+        if attachment and current_pdf:
+            saved = con.execute(
+                "SELECT name,data FROM minutes_pdfs WHERE id=%s", (current_pdf,)
             ).fetchone()
-            existing_revision = current["revision"] if current else 0
-            current_pdf = current["pdf"] if current else None
-            keep_pdf = None if remove_pdf else current_pdf
-            if not body and not (attachment or keep_pdf):
-                return render_minutes(
-                    event, "Enter meeting notes or attach a PDF.", body, revision
-                ), 422
-            if attachment and current_pdf:
-                saved = con.execute(
-                    "SELECT name,data FROM minutes_pdfs WHERE id=?", (current_pdf,)
-                ).fetchone()
-                if (saved["name"], saved["data"]) == attachment:
-                    attachment = None
-            if (
-                current
-                and not attachment
-                and (current["body"], current["state"], current_pdf)
-                == (body, state, keep_pdf)
-            ):
-                flash("This version is already saved.")
-            elif existing_revision != revision:
-                return render_minutes(
+            if (saved["name"], saved["data"]) == attachment:
+                attachment = None
+        if (
+            current
+            and not attachment
+            and (current["body"], current["state"], current_pdf)
+            == (body, state, keep_pdf)
+        ):
+            flash("This version is already saved.")
+        elif existing_revision != revision:
+            return render_minutes(
+                event,
+                "A newer version was saved. Copy your edits, then reopen the meeting to compare versions before saving.",
+                body,
+                revision,
+            ), 409
+        else:
+            if attachment:
+                keep_pdf = con.execute(
+                    "INSERT INTO minutes_pdfs(name,data) VALUES(%s,%s) RETURNING id",
+                    attachment,
+                ).fetchone()["id"]
+            con.execute(
+                """INSERT INTO meeting_minutes(event,revision,state,body,author,saved_at,pdf)
+                VALUES(%s,%s,%s,%s,%s,%s,%s)""",
+                (
                     event,
-                    "A newer version was saved. Copy your edits, then reopen the meeting to compare versions before saving.",
+                    revision + 1,
+                    state,
                     body,
-                    revision,
-                ), 409
-            else:
-                if attachment:
-                    keep_pdf = con.execute(
-                        "INSERT INTO minutes_pdfs(name,data) VALUES(?,?)", attachment
-                    ).lastrowid
-                con.execute(
-                    """INSERT INTO meeting_minutes(event,revision,state,body,author,saved_at,pdf)
-                    VALUES(?,?,?,?,?,?,?)""",
-                    (
-                        event,
-                        revision + 1,
-                        state,
-                        body,
-                        g.person,
-                        datetime.now(EASTERN).isoformat(),
-                        keep_pdf,
-                    ),
-                )
-                flash(
-                    "Minutes published to the chapter."
-                    if state == "Published"
-                    else "Draft saved."
-                )
+                    g.person,
+                    datetime.now(EASTERN).isoformat(),
+                    keep_pdf,
+                ),
+            )
+            flash(
+                "Minutes published to the chapter."
+                if state == "Published"
+                else "Draft saved."
+            )
         return redirect(url_for("minutes", event=event))

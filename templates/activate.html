@@ -1,0 +1,39 @@
+{% extends 'gate.html' %}
+{% block form %}
+<h1 id="activation-heading">Set your password</h1>
+<p id="hint">Use the email address on your chapter invitation.</p>
+{% if error %}<p role="alert" class="gate-alert">{{error}}</p>{% endif %}
+<noscript><p role="alert">Enable JavaScript to open your private link.</p></noscript>
+<form method="post" action="/activate" id="activate" hidden>
+  {{token()}}
+  <input type="hidden" name="ticket" id="ticket" value="{{ticket|default('')}}">
+  <label id="name-row" hidden>Full name<input type="text" name="name" autocomplete="name" maxlength="80" value="{{request.form.get('name','')}}"></label>
+  <label>Email address<input type="email" name="email" required autocomplete="username" maxlength="254" value="{{request.form.get('email','')}}"></label>
+  <label>New password<input type="password" name="password" required minlength="12" autocomplete="new-password" maxlength="256"><small>Use at least 12 characters.</small></label>
+  <label>Confirm password<input type="password" name="confirm" required autocomplete="new-password" minlength="12" maxlength="256"></label>
+  <button class="btn orange" type="submit">Save and sign in {{icon('arrow-right')}}</button>
+</form>
+<a href="/login" class="textlink">{{icon('chevron-left')}} Back to sign-in</a>
+<script nonce="{{g.script_nonce}}">
+  const ticket = document.getElementById('ticket');
+  const hint = document.getElementById('hint');
+  if (location.hash) {
+    ticket.value = location.hash.slice(1);
+    history.replaceState(null,'',location.pathname);
+  }
+  if (/^(bootstrap|invite|reset)\.[a-zA-Z0-9_-]{43}$/.test(ticket.value)) {
+    document.getElementById('activate').hidden = false;
+    if (ticket.value.startsWith('bootstrap.')) {
+      document.getElementById('activation-heading').textContent = 'Set up the chapter';
+      document.getElementById('name-row').hidden = false;
+      document.querySelector('[name="name"]').required = true;
+      hint.textContent = 'Create your administrator account. You can invite the Secretary and members next.';
+    }
+    if (ticket.value.startsWith('reset.')) {
+      hint.textContent = 'Enter your chapter account email. This signs you out on other devices.';
+    }
+  } else {
+    hint.textContent = 'Open the full private link from your chapter administrator to continue.';
+  }
+</script>
+{% endblock %}

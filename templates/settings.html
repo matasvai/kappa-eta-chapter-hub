@@ -5,7 +5,7 @@
 <div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>{{ accounts[g.person][0] }}</div><h1>Settings</h1></div></div>
 <div class="stack">
   <section class="panel appearance">
-    <div class="panelhead"><div><h2>Appearance</h2><small>Saved for this account in this browser</small></div></div>
+    <div class="panelhead"><div><h2>Appearance</h2><small>Saved to your chapter account on all devices</small></div></div>
     <form class="bodycopy" method="post" action="/settings" id="appearance-form" data-palettes='{{ palette|tojson }}'>
       {{ token() }}
       <fieldset class="themes">
@@ -30,15 +30,42 @@
   </section>
   <section class="panel">
     <div class="panelhead"><h2>Account &amp; chapter tools</h2></div>
-    <a class="taskrow" href="/login">{{ icon('users') }}<span><strong>Demo sign-in</strong><small>Try the member, Secretary, or alumni workspace</small></span>{{ icon('arrow-right') }}</a>
+    {% if g.admin %}
+    <a class="taskrow" href="/settings/access">{{ icon('users') }}<span><strong>Chapter access</strong><small>Invite members and alumni, update roles, or pause an account</small></span>{{icon('arrow-right')}}</a>
+    {% endif %}
+    <details class="editor" id="password">
+      <summary>{{icon('sliders-horizontal')}}Change password{{icon('chevron-down')}}</summary>
+      <form method="post" action="/settings/password">
+        {{token()}}
+        <input type="hidden" name="username" autocomplete="username" value="{{ g.email }}">
+        <label>Current password<input type="password" name="current" autocomplete="current-password" required maxlength="256"></label>
+        <label>New password<input type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="256"><small>Use at least 12 characters.</small></label>
+        <label>Confirm new password<input type="password" name="confirm" autocomplete="new-password" required minlength="12" maxlength="256"></label>
+        <button class="btn primary">Update password</button>
+        <p>Changing your password signs you out on other devices.</p>
+      </form>
+    </details>
     {% if role not in ('Alumni', 'Member') or has_handoffs %}
     <a class="taskrow" href="/handoffs">{{ icon('clipboard-list') }}<span><strong>Term handoffs</strong><small>Send or acknowledge an officer transition packet</small></span>{{ icon('arrow-right') }}</a>
     {% endif %}
-    <div class="bodycopy"><form action="/sign-out" method="post">{{ token() }}<button class="btn secondary">Sign out of the demo</button></form></div>
+    <div class="bodycopy"><form action="/sign-out" method="post">{{ token() }}<button class="btn secondary">Sign out</button></form></div>
   </section>
-  <section class="panel">
-    <div class="panelhead"><h2>Future settings</h2></div>
-    <div class="bodycopy"><p>Notification preferences and chapter defaults will go here when shared sign-in and reminders are connected.</p></div>
+  {% if g.role!='Alumni' %}
+  <section class="panel" id="reminders">
+    <div class="panelhead"><h2>Calendar reminders</h2>{{icon('calendar-days')}}</div>
+    <form class="bodycopy" action="/settings/reminders" method="post">
+      {{token()}}
+      <label>Alert before an event
+        <select name="minutes">{% for value,label in reminders.items() %}<option value="{{value}}" {{ 'selected' if g.reminder==value }}>{{label}}</option>{% endfor %}</select>
+      </label>
+      <div class="access-actions">
+        <button class="btn primary">Save reminder</button>
+        <a class="btn secondary" href="/calendar.ics">Download upcoming events</a>
+      </div>
+      <p class="access-note">Save your preference, then import the file into your calendar app. Alerts depend on your app’s notification settings. The file is a snapshot. Later changes require a new download.</p>
+      <p class="access-note">Email and text delivery are not connected.</p>
+    </form>
   </section>
+  {% endif %}
 </div>
 {% endblock %}
