@@ -177,7 +177,11 @@ def register_qr(app, db, people):
         manual_code = None
         expiry = None
         if active:
-            scan_url = app.config["HUB_ORIGIN"] + scan_link
+            # A second device can open a fresh practice session. Its code
+            # must never point at a live chapter attendance route.
+            scan_url = app.config["HUB_ORIGIN"] + (
+                "/try#check-in" if g.get("tryout") else scan_link
+            )
             image = scan_image(scan_url)
             manual_code = "-".join(window["code"][i : i + 4] for i in range(0, 12, 4))
             expiry = datetime.fromisoformat(window["closes_at"]).astimezone(EASTERN)

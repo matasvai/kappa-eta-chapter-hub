@@ -5,7 +5,7 @@
 <div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>{{ accounts[g.person][0] }}</div><h1>Settings</h1></div></div>
 <div class="stack">
   <section class="panel appearance">
-    <div class="panelhead"><div><h2>Appearance</h2><small>Saved to your chapter account on all devices</small></div></div>
+    <div class="panelhead"><div><h2>Appearance</h2><small>{{'Applies to this test account until you leave' if g.tryout else 'Saved to your chapter account on all devices'}}</small></div></div>
     <form class="bodycopy" method="post" action="/settings" id="appearance-form" data-palettes='{{ palette|tojson }}'>
       {{ token() }}
       <fieldset class="themes">
@@ -33,7 +33,7 @@
     {% if g.admin %}
     <a class="taskrow" href="/settings/access">{{ icon('users') }}<span><strong>Chapter access</strong><small>Invite members and alumni, update roles, or pause an account</small></span>{{icon('arrow-right')}}</a>
     {% endif %}
-    <details class="editor" id="password">
+    {% if not g.tryout %}<details class="editor" id="password">
       <summary>{{icon('sliders-horizontal')}}Change password{{icon('chevron-down')}}</summary>
       <form method="post" action="/settings/password">
         {{token()}}
@@ -44,11 +44,11 @@
         <button class="btn primary">Update password</button>
         <p>Changing your password signs you out on other devices.</p>
       </form>
-    </details>
+    </details>{% endif %}
     {% if role not in ('Alumni', 'Member') or has_handoffs %}
     <a class="taskrow" href="/handoffs">{{ icon('clipboard-list') }}<span><strong>Term handoffs</strong><small>Send or acknowledge an officer transition packet</small></span>{{ icon('arrow-right') }}</a>
     {% endif %}
-    <div class="bodycopy"><form action="/sign-out" method="post">{{ token() }}<button class="btn secondary">Sign out</button></form></div>
+    <div class="bodycopy"><form action="/sign-out" method="post">{{ token() }}<button class="btn secondary">{{'End test' if g.tryout else 'Sign out'}}</button></form></div>
   </section>
   {% if g.role!='Alumni' %}
   <section class="panel" id="reminders">

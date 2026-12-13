@@ -18,5 +18,6 @@
   <summary>Need access or a new password? {{icon('chevron-down')}}</summary>
   <p>Ask your chapter administrator for a private link. Open it on your device and use the same email address you gave them.</p>
 </details>
+{% if not next_path %}<a class="textlink tryout-link" href="/try">Try with a test account {{icon('arrow-right')}}</a>{% endif %}
 {% endif %}
 {% endblock %}

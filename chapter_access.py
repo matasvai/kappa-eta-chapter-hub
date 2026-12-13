@@ -172,7 +172,8 @@ def register_access(app):
         g.person = g.role = None
         g.admin = False
         g.accounts, g.people, g.officers = {}, Directory(), Directory()
-        if endpoint in (None, "static", "health"):
+        # The tryout is a public shell. Never resolve a live identity for it.
+        if endpoint in (None, "static", "health", "tryout"):
             return
         if not os.getenv("HUB_DATABASE_URL"):
             if endpoint in ("home", "login") and request.method == "GET":
@@ -257,9 +258,24 @@ def register_access(app):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; "
-            "form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+            + (
+                "form-action 'none'; worker-src 'self'; frame-src 'self'; connect-src 'none'; "
+                if request.endpoint == "tryout"
+                else "form-action 'self'; "
+            )
+            + "img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
             "script-src 'self' 'nonce-" + g.script_nonce + "'"
         )
+        if request.endpoint == "static" and request.path.startswith(
+            "/static/tryout-runtime/0.29.3/"
+        ):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        # Only the isolated test worker runs WebAssembly. Keep the same policy
+        # in vercel.json for static files served outside Flask.
+        if request.endpoint == "static" and request.path == "/static/tryout-worker.js":
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self';"
+            )
         return response
 
     @app.route("/login", methods=["GET", "POST"])

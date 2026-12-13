@@ -44,17 +44,17 @@
     <span>{{name}}<small>{{role}}</small></span>{{icon('chevron-down')}}
   </summary>
   <form action="/sign-out" method="post">
-    {{token()}}<p>{{g.email}}</p>
+    {{token()}}<p>{{'Temporary test account' if g.tryout else g.email}}</p>
     <a href="/settings">Settings</a>
     {% if g.admin %}<a href="/settings/access">Chapter access</a>{% endif %}
-    <button>Sign out</button>
+    <button>{{'End test' if g.tryout else 'Sign out'}}</button>
   </form>
 </details>
 {% endif %}</header>
 <main id="main">
 {% for msg in get_flashed_messages() %}<p role="status" class="notice">{{icon('circle-check')}}{{msg}}</p>{% endfor %}
 {% block content %}{% endblock %}
-<footer><span>Kappa Eta · Florida Institute of Technology</span><span class="pilot"><i></i>Chapter beta</span></footer>
+<footer><span>Kappa Eta · Florida Institute of Technology</span><span class="pilot"><i></i>{{'Sample chapter' if g.tryout else 'Chapter beta'}}</span></footer>
 </main></div></div>
 <script nonce="{{g.script_nonce}}">const menu=document.querySelector('.mobilemenu'); const rail=document.querySelector('.rail'); menu.addEventListener('click',()=>{const open=rail.classList.toggle('open');menu.setAttribute('aria-expanded',String(open))}); document.addEventListener('keydown', e=>{if(e.key==='Escape' && rail.classList.contains('open')){rail.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.focus()}}); const account = document.querySelector('.account'); if (account) { document.addEventListener('click', e => {if (!account.contains(e.target)) account.open = false}); document.addEventListener('keydown', e => {if (e.key === 'Escape' && account.open) {account.open = false; account.querySelector('summary').focus()}}); }</script>
 </body></html>

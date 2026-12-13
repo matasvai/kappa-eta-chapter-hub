@@ -1,0 +1,96 @@
+/* The test bar belongs to the tab. The chapter below can change its own theme. */
+.try-kicker { color: var(--ts-accent); margin-bottom: 8px; }
+.gate-form #try-form { margin-bottom: 18px; }
+#try-form label { margin-bottom: 10px; }
+#try-name { border-color: #647b96; font-size: 16px; }
+#try-name::placeholder { color: var(--ts-muted-ink); }
+#try-form .btn[disabled] { cursor: progress; }
+#try-form[aria-busy=true] .btn .icon { display: none; }
+#try-status { margin: 14px 0 0; font-size: 14px; color: var(--theme-secondary); }
+.try-privacy {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  color: var(--ts-muted-ink);
+  font-size: 14px;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--ts-border);
+  padding-bottom: 20px;
+}
+.try-privacy p { margin: 0; }
+.try-privacy .icon { width: 17px; height: 17px; margin-top: 2px; flex: none; }
+.copy-try {
+  padding: 0;
+  min-height: 44px;
+  font-size: 14px;
+  margin-top: 6px;
+  border: 0;
+  background: transparent;
+}
+#share-try { font-size: 15px; }
+body.in-test { height: 100vh; height: 100dvh; overflow: hidden; min-height: 0; }
+body.in-test > :not(#trial) { display: none; }
+#trial { height: 100%; display: flex; flex-direction: column; }
+.test-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 8px clamp(14px, 2vw, 32px);
+  background: var(--input-surface);
+  border-bottom: 1px solid var(--ts-border);
+}
+.test-label {
+  display: flex;
+  gap: .54em;
+  align-items: center;
+  margin-right: auto;
+  color: var(--ts-accent);
+  font: 700 12px/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.test-label .rule { margin-right: 4px; }
+.test-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--ts-muted-ink);
+}
+.test-switch select, .test-bar .btn {
+  flex: none;
+  min-height: 44px;
+  margin: 0;
+  color: var(--ts-ink);
+  border: 1px solid #647b96;
+  padding: 7px 12px;
+  background: var(--ts-surface);
+  min-width: 0;
+}
+.test-switch select { width: 226px; font-size: 15px; }
+.test-bar .btn { border-color: var(--ts-accent); color: var(--ts-accent); background: transparent; }
+.test-bar .btn:hover { background: var(--ts-accent); color: var(--ts-on-accent); }
+#trial-screen { min-height: 0; flex: 1; }
+#trial-screen iframe { display: block; width: 100%; height: 100%; border: 0; }
+#trial-error { padding: 12px 18px; border-left: 4px solid var(--ts-accent); background: var(--ts-surface); }
+#trial-error button { padding: 8px; border: 0; text-decoration: underline; background: transparent; }
+@media (max-width: 660px) {
+  .test-bar { gap: 10px; padding: 7px 12px; }
+  .test-label span, .test-switch > span { display: none; }
+  .test-switch { min-width: 0; }
+  .test-switch select { width: min(46vw, 210px); font-size: 16px; }
+  .test-bar .btn { font-size: 14px; }
+}
+@media (max-width: 420px) {
+  .test-label .rule, .test-bar .icon { display: none; }
+  .test-bar .btn { padding-inline: 10px; }
+  .test-switch select { width: 48vw; padding-inline: 6px; }
+  .try-kicker { font-size: 11px; }
+  .try-privacy { padding-bottom: 14px; }
+  .gate-form h1 { font-size: clamp(28px, 8vw, 34px); }
+}
+
+.cancel-test { min-height: 44px; background: transparent; border: 0; padding-inline: 0; }

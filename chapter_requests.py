@@ -6,7 +6,6 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
-from psycopg.errors import UniqueViolation
 
 EASTERN = ZoneInfo("America/New_York")
 REVIEWER = {"service": "Social Service Officer", "excuse": "Secretary"}
@@ -47,7 +46,7 @@ def receipt_timing(entry):
     return "Submitted late" if submitted > deadline else "Submitted on time"
 
 
-def register_requests(app, db, people):
+def register_requests(app, db, people, unique_violation):
     app.jinja_env.globals.update(
         excuse_event_types=EXCUSE_EVENT_TYPES,
         excuse_window=excuse_window,
@@ -183,7 +182,7 @@ def register_requests(app, db, people):
                 if kind == "service"
                 else "Excuse sent to the Secretary."
             )
-        except UniqueViolation:
+        except unique_violation:
             # A retried submission or a second open excuse for this meeting.
             flash("You already have an entry for this submission.")
         return redirect(url_for(ENDPOINT[kind]))

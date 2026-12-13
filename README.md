@@ -1,8 +1,14 @@
 # Kappa Eta Chapter Hub
 
-[Sign in to the beta](https://kappa-eta-hub-beta.vercel.app/) · [Public newsletter and calendar](https://kappa-eta-hub-beta.vercel.app/public) · [Fictional Pages demo](https://matasvai.github.io/kappa-eta-chapter-hub/)
+[Try with a temporary account](https://kappa-eta-hub-beta.vercel.app/try) · [Sign in to the beta](https://kappa-eta-hub-beta.vercel.app/) · [Public newsletter and calendar](https://kappa-eta-hub-beta.vercel.app/public) · [Fictional Pages demo](https://matasvai.github.io/kappa-eta-chapter-hub/)
 
 The `beta` branch runs a shared, invitation-only chapter workspace on Vercel and Supabase. The GitHub Pages demo on `main` keeps its data in the browser. Scholarship and the ATO dues portal open as separate sites. The Hub has its own accounts, database and deployment.
+
+## Share a temporary test account
+
+Send [the test link](https://kappa-eta-hub-beta.vercel.app/try) to anyone who wants to try the Hub. Enter a name or nickname. Use **View as** to try officer and alumni tools or view an attendance warning. Choose **End test**, reload, close the tab or navigate away to clear the test. A new visit starts with a fresh sample chapter.
+
+Every tab runs the same chapter views in a dedicated browser worker with an in-memory SQLite database. The test has no hosted account or invitation and cannot see chapter records. Use the Secretary’s **Try as member** link to practice both sides of a QR check-in in one tab. Each device gets its own sample chapter. Files that visitors download remain on their devices.
 
 ## Start a chapter pilot
 
@@ -18,7 +24,7 @@ Calendar downloads include the member's reminder preference. An imported calenda
 
 ## Local development
 
-Install Python 3.13 and Podman or Docker. Run `./run` from the repository root. It creates a virtual environment, starts a disposable PostgreSQL 17 instance on loopback and prints the path to a private setup file. Open the link inside the file. Stop with Ctrl+C to discard the local database. Set `PORT` to override the default port of 4178.
+Install Python 3.13 and Podman or Docker. Run `./run` from the repository root. The first run downloads and checks the pinned browser runtime. It creates a virtual environment, starts a disposable PostgreSQL 17 instance on loopback and prints the path to a private setup file. Open the link inside the file. Stop with Ctrl+C to discard the local database. Set `PORT` to override the default port of 4178.
 
 Run the tests in a separate disposable database with [uv](https://docs.astral.sh/uv/).
 
@@ -30,9 +36,17 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 scripts/check
 ```
 
+To check tab isolation, navigation and account expiry, leave `./run` open and use a second terminal.
+
+```sh
+uv pip install --python .venv/bin/python playwright==1.66.0
+.venv/bin/python -m playwright install chromium
+.venv/bin/python scripts/check_tryout_browser.py
+```
+
 ## Operate the hosted beta
 
-Deploy this branch to **kappa-eta-hub-beta** in the **ATO KH** Vercel team. A Git push alone does not update the live beta. Apply pending migrations from `supabase/migrations` to **Kappa Eta Hub Beta** in Supabase before deploying code that depends on them. Verify the target in both CLIs before making changes. Check [database readiness](https://kappa-eta-hub-beta.vercel.app/health) after deployment.
+Deploy this branch to **kappa-eta-hub-beta** in the **ATO KH** Vercel team. Build the temporary workspace with `.venv/bin/python scripts/build_tryout.py` before each deployment. Include the generated `public/static/tryout-runtime/` directory in the upload. Only the build script and inputs are versioned. A Git push alone does not update the live beta. Apply pending migrations from `supabase/migrations` to **Kappa Eta Hub Beta** in Supabase before deploying code that depends on them. Verify the target in both CLIs before making changes. Check [database readiness](https://kappa-eta-hub-beta.vercel.app/health) after deployment.
 
 Flask manages password hashes and revocable sessions in the private `hub` schema in Supabase Postgres. The server uses the restricted `hub_runtime` role via the transaction pooler with certificate verification. Browser database roles do not have schema access. The application enforces member and officer permissions. The certificate bundle contains public Supabase trust roots.
 

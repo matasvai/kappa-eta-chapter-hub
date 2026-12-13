@@ -1,0 +1,51 @@
+{% extends 'gate.html' %}
+{% block extra_head %}
+  <link rel="stylesheet" href="/static/tryout.css">
+  <script defer src="/static/tryout.js" nonce="{{g.script_nonce}}"></script>
+{% endblock %}
+{% block gate_link %}
+  <a class="textlink" href="/login">Member sign-in {{icon('arrow-right')}}</a>
+{% endblock %}
+{% block form %}
+<div class="eyebrow try-kicker"><i class="rule"></i>Test account</div>
+<h1>Try Chapter Hub</h1>
+<p id="intro">Explore a sample chapter as a member, officer or alumnus. All you need is your name.</p>
+<form id="try-form" autocomplete="off">
+  <label for="try-name">Your name
+    <input id="try-name" type="text" maxlength="60" required autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Name or nickname" aria-describedby="try-privacy">
+  </label>
+  <button class="btn orange" id="start-test" disabled><span>Create test account</span>{{icon('arrow-right')}}</button>
+  <button class="textlink cancel-test" type="button" id="cancel-test" hidden>Cancel</button>
+  <p id="try-status" role="status" aria-live="polite" hidden></p>
+  <noscript><p class="gate-alert">Enable JavaScript to start a temporary account.</p></noscript>
+</form>
+<div class="try-privacy" id="try-privacy">
+  {{icon('clock')}}
+  <p>Your name and changes stay in this tab. Leaving, closing or reloading the page clears them.</p>
+</div>
+<button type="button" class="textlink copy-try" id="copy-try">{{icon('clipboard-list')}}<span>Copy test link</span></button>
+<input readonly aria-label="Shareable test link" id="share-try" hidden>
+{% endblock %}
+{% block workspace %}
+<section id="trial" aria-label="Temporary chapter workspace" hidden>
+  <div class="test-bar">
+    <strong class="test-label"><i class="rule"></i>Test <span>workspace</span></strong>
+    <label class="test-switch"><span>View as</span>
+      <select id="view-as" aria-label="View as">
+        <option value="member">Member</option>
+        <option value="president">President</option>
+        <option value="secretary">Secretary</option>
+        <option value="service" data-short="Service">Social Service Officer</option>
+        <option value="vp" data-short="VP">Vice President</option>
+        <option value="treasurer">Treasurer</option>
+        <option value="scholarship" data-short="Scholarship">Scholarship Chair</option>
+        <option value="alumni">Alumni</option>
+        <option value="warning" data-short="Warning">Attendance warning</option>
+      </select>
+    </label>
+    <button class="btn" id="end-test" type="button">{{icon('x')}}End test</button>
+  </div>
+  <div id="trial-error" role="alert" hidden>That page couldn’t open. <button type="button" id="trial-home">Return to the workspace</button></div>
+  <div id="trial-screen"></div>
+</section>
+{% endblock %}

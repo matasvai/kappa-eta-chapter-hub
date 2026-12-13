@@ -10,8 +10,7 @@ EASTERN = ZoneInfo("America/New_York")
 STATES = ("Open", "In progress", "Complete")
 
 
-def register_officers(app, db, people):
-    from chapter_access import officers
+def register_officers(app, db, people, officers):
 
     def closed_motion(raw):
         if raw is None or raw == "":
@@ -71,7 +70,7 @@ def register_officers(app, db, people):
             count = (
                 db()
                 .execute(
-                    "SELECT count(*) FROM chapter_requests WHERE kind=%s AND status='Pending'",
+                    "SELECT count(*) AS count FROM chapter_requests WHERE kind=%s AND status='Pending'",
                     (kind,),
                 )
                 .fetchone()["count"]

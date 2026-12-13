@@ -23,6 +23,9 @@
 </div>
 {% if view=='guide' %}
 <div class="stack">
+  {% if g.tryout and g.role!='Secretary' %}
+  <a class="taskrow panel" href="/practice-check-in">{{icon('qr-code')}}<span><strong>Try a sample check-in</strong><small>Open a practice code and confirm your attendance in this tab.</small></span>{{icon('arrow-right')}}</a>
+  {% endif %}
   <div class="qr-columns">
     <section class="panel">
       <div class="panelhead"><h2>Secretary</h2>{{icon('clipboard-list')}}</div>
@@ -65,7 +68,7 @@
       {% elif active %}
         <div id="live-code">
           <img class="qr-image" src="{{image}}" alt="Scan to open member check-in for {{meeting.title}}" width="272" height="272">
-          <p>Members can scan or enter this code from the event page.</p>
+          <p>{{'Choose Try as member to check in here. Scanning on another device starts a separate test.' if g.tryout else 'Members can scan or enter this code from the event page.'}}</p>
           <p><strong class="qr-manual">{{code}}</strong></p>
           <p>Expires at <time datetime="{{expiry.isoformat()}}">{{expiry.strftime('%-I:%M:%S %p %Z')}}</time></p>
         </div>
@@ -82,7 +85,7 @@
       </div>
       {% if active %}<small>Generating a new code cancels the previous code.</small>{% endif %}
       {% endif %}
-      {% if active %}<a class="textlink" id="member-scan-link" href="{{scan_link}}">Open member check-in {{icon('arrow-right')}}</a>{% endif %}
+      {% if active %}<a class="textlink" id="member-scan-link" href="{{scan_link}}">{{'Try as member' if g.tryout else 'Open member check-in'}} {{icon('arrow-right')}}</a>{% endif %}
     </div>
   </section>
   <section class="panel" id="arrival-panel">
@@ -90,7 +93,7 @@
     <div id="arrival-list" aria-live="polite">
     {% include 'arrival_rows.html' %}
     </div>
-    {% if active %}<small id="watch-status" class="watch-status">Updating every 8 seconds</small>{% endif %}
+    {% if active and not g.tryout %}<small id="watch-status" class="watch-status">Updating every 8 seconds</small>{% endif %}
     <div class="bodycopy qr-controls">
       <a class="btn secondary" href="{{url_for('qr_secretary',event=meeting.id)}}">Refresh arrivals</a>
       <a class="btn secondary" href="/attendance-roster?event={{meeting.id}}">Full attendance roster {{icon('arrow-right')}}</a>
@@ -100,6 +103,7 @@
 {% if active %}
 <script nonce="{{g.script_nonce}}">
   const expiration = Date.parse({{expiry.isoformat()|tojson}});
+  {% if not g.tryout %}
   const watch = window.setInterval(async () => {
     if (Date.now() >= expiration) { clearInterval(watch); return; }
     if (document.hidden || watchPending) return;
@@ -121,9 +125,11 @@
   },8000);
   let watchPending = false;
   let latest = '';
+  {% endif %}
   const hideExpiredQR = () => {
     if (Date.now() < expiration) return;
-    document.getElementById('watch-status').textContent = 'Check-in closed';
+    const status = document.getElementById('watch-status');
+    if (status) status.textContent = 'Check-in closed';
     document.getElementById('live-code').hidden = true;
     document.getElementById('expired-code').hidden = false;
     for (const id of ['member-scan-link', 'close-check-in']) {
@@ -168,6 +174,6 @@
     </div>
   </section>
 </div>
-<script src="/static/qr-return.js"></script>
+{% if not g.tryout %}<script src="/static/qr-return.js"></script>{% endif %}
 {% endif %}
 {% endblock %}

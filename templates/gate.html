@@ -6,18 +6,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#101725">
-  <title>{{'Account setup' if page=='activate' else 'Sign in'}} · Kappa Eta Chapter Hub</title>
+  <title>{{'Try the Hub' if page=='tryout' else 'Account setup' if page=='activate' else 'Sign in'}} · Kappa Eta Chapter Hub</title>
   <link rel="icon" href="/static/chapter-icon-192.png">
   <link rel="apple-touch-icon" href="/static/chapter-icon-192.png">
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="stylesheet" href="/static/hub.css">
   <link rel="stylesheet" href="/static/beta.css">
+  {% block extra_head %}{% endblock %}
 </head>
 <body class="gate">
-  <a href="#sign-in" class="skip">Skip to sign-in</a>
+  <a href="#sign-in" class="skip">Skip to {{ "test account" if page=="tryout" else "sign-in" }}</a>
   <header class="gate-header">
     <a href="/" class="gate-brand"><img src="/static/chapter-icon-192.png" width="44" height="44" alt="">Chapter Hub</a>
-    <a class="textlink" href="/public">Public site {{icon('arrow-up-right')}}</a>
+    {% block gate_link %}<a class="textlink" href="/public">Public site {{icon('arrow-up-right')}}</a>{% endblock %}
   </header>
   <main class="gate-main" id="sign-in">
     <section class="gate-landscape" aria-label="Kappa Eta at Florida Tech">
@@ -29,10 +30,11 @@
       <img src="/static/campus.webp" width="1200" height="600" alt="">
     </section>
     <section class="gate-form">
-      {% for msg in get_flashed_messages() %}<p role="status" class="notice">{{msg}}</p>{% endfor %}
+      {% if page!="tryout" %}{% for msg in get_flashed_messages() %}<p role="status" class="notice">{{msg}}</p>{% endfor %}{% endif %}
       {% block form %}{% endblock %}
     </section>
   </main>
   <footer><span>Alpha Tau Omega · Kappa Eta</span><span class="pilot"><i></i>Chapter beta</span></footer>
+  {% block workspace %}{% endblock %}
 </body>
 </html>
