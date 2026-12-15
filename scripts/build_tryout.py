@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -210,6 +211,48 @@ def dependencies():
         return list(pool.map(fetch_wheel, WHEELS.items()))
 
 
+def workspace_template(name):
+    """Keep each sample screen styled even when the previous frame is discarded.
+
+    A rapid transition between srcdoc frames can cancel a shared stylesheet
+    revalidation in Firefox. Pack the trusted CSS and symbol set into the
+    offline templates. Hosted chapter pages still use their normal assets.
+    """
+    source = (ROOT / "templates" / f"{name}.html").read_text()
+    assets = ROOT / "public" / "static"
+    for sheet in ("hub.css", "beta.css", "operations.css", "community.css"):
+        tag = f'<link rel="stylesheet" href="/static/{sheet}">'
+        if tag in source:
+            css = (
+                (assets / sheet)
+                .read_text()
+                .replace('url("./fonts/', 'url("/static/fonts/')
+            )
+            if "</style" in css.lower() or "{% endraw" in css:
+                raise ValueError(f"Cannot inline {sheet}")
+            source = source.replace(
+                tag,
+                f'<style data-sheet="{sheet}">'
+                + "{% raw %}"
+                + css
+                + "{% endraw %}</style>",
+            )
+    if 'rel="stylesheet"' in source:
+        raise ValueError(f"Unbundled sample stylesheet in {name}")
+    if name in ("base", "public_site"):
+        sprite = (assets / "icons.svg").read_text()
+        sprite = sprite.replace('<symbol id="', '<symbol id="sample-icon-')
+        sprite = sprite.replace(
+            "<svg ",
+            '<svg width="0" height="0" aria-hidden="true" style="position:absolute" ',
+            1,
+        )
+        source = re.sub(r"<body[^>]*>", lambda m: m.group() + sprite, source, count=1)
+    if name == "components":
+        source = source.replace("/static/icons.svg#", "#sample-icon-")
+    return source.encode()
+
+
 def build():
     wheels = dependencies()
     staging = CACHE / "workspace.zip"
@@ -223,7 +266,7 @@ def build():
         for name in TEMPLATES:
             store(
                 f"hub/templates/{name}.html",
-                (ROOT / "templates" / f"{name}.html").read_bytes(),
+                workspace_template(name),
             )
         store("hub/tryout/__init__.py", b"")
         store("hub/tryout/schema.sql", workspace_schema())

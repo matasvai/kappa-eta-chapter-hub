@@ -42,6 +42,12 @@ def operations(page):
     page.set_viewport_size({"width": 375, "height": 812})
     frame = start(page, "Parker Example")
     page.set_default_timeout(10000)
+    requested = []
+    page.on("request", lambda req: requested.append(urlsplit(req.url).path))
+    expect(frame.locator('head style[data-sheet="hub.css"]')).to_have_count(1)
+    expect(frame.locator(".mobilemenu .icon use")).to_have_attribute(
+        "href", "#sample-icon-menu"
+    )
 
     def switch(role, expected):
         page.locator("#view-as").select_option(role)
@@ -161,7 +167,9 @@ def operations(page):
     for severity in ("Limit exceeded", "At the limit", "One absence left"):
         expect(frame.locator(".attendance-warning")).to_contain_text(severity)
     end(page)
+    assert not any(path.endswith((".css", "/icons.svg")) for path in requested)
     print("Secretary and member QR, group roll, CSV export and warning account passed.")
+    print("Switching views made no further stylesheet or icon requests.")
 
 
 def shared_entry_points(context, url):

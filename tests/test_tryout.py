@@ -4,7 +4,12 @@ import re
 
 import pytest
 
-from scripts.build_tryout import APP_FILES, TEMPLATES, workspace_schema
+from scripts.build_tryout import (
+    APP_FILES,
+    TEMPLATES,
+    workspace_schema,
+    workspace_template,
+)
 from tryout.guest import build_chapter
 
 
@@ -110,6 +115,25 @@ def test_in_memory_check_in_and_approval_are_local():
     )
     assert "Sam Rivera reviewed" in c.get("/service").text
     assert "Volunteer day" not in visitor().get("/service", headers=officer).text
+
+
+def test_sample_templates_do_not_revalidate_styles_or_icon_sprites():
+    from jinja2 import Environment
+
+    env = Environment()
+    for name in TEMPLATES:
+        rendered = workspace_template(name).decode()
+        env.parse(rendered)
+        assert 'rel="stylesheet"' not in rendered
+        assert "/static/icons.svg" not in rendered
+        if name in ("base", "public_site"):
+            assert 'data-sheet="hub.css"' in rendered
+            assert 'url("/static/fonts/dm-sans.ttf")' in rendered
+            assert 'id="sample-icon-clock"' in rendered
+        if name == "base":
+            assert 'data-sheet="operations.css"' in rendered
+        if name == "components":
+            assert 'href="#sample-icon-' in rendered
 
 
 def test_bundle_contains_no_hosted_authentication_modules():
