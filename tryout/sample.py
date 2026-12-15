@@ -1,6 +1,6 @@
 """Fictional data initialized in each visitor's private in-memory chapter."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from attendance_policy import current_term
@@ -67,25 +67,45 @@ def seed(con, profiles):
                 "chapter",
                 term,
             ),
+            (
+                6,
+                "Food drive shift",
+                "Campus pantry",
+                when(-9, 10),
+                "mandatory_service",
+                term,
+            ),
+            (7, "Service committee", "Student Union", when(-4, 16), "committee", term),
         ],
+    )
+    con.executemany(
+        "insert into event_required(event,person) values(7,?)",
+        [(who,) for who in ("service", "treasurer", "secretary")],
+    )
+    ended = datetime.fromisoformat(when(-4, 17)).replace(tzinfo=EASTERN)
+    con.execute(
+        "insert into committee_reports(event,head,ended) values(7,'service',?)",
+        (ended.astimezone(UTC).isoformat(),),
     )
     con.executemany(
         "insert into responses(event,person,value) values(1,?,'Going')",
         [(key,) for key in ("secretary", "president", "service", "vp")],
     )
+    recorded = {4: when(-2, 20), 5: when(-6, 20), 6: when(-9, 11)}
     for event, person, mark in [
         (4, "warning", "Excused"),
         (4, "member", "Present"),
         (4, "vp", "Present"),
         (5, "member", "Present"),
-        (5, "warning", "Present"),
+        (5, "warning", "Absent"),
+        (6, "warning", "Absent"),
         (5, "treasurer", "Late"),
     ]:
         con.execute("insert into marks values(?,?,?)", (event, person, mark))
         con.execute(
             """insert into changes(event,person,actor,previous,value,reason,at)
                values(?,?,'secretary','Unmarked',?,'Sample meeting roll',?)""",
-            (event, person, mark, when(-2 if event == 4 else -6, 20)),
+            (event, person, mark, recorded[event]),
         )
     con.execute(
         """insert into meeting_minutes(event,revision,state,body,author,saved_at)

@@ -4,15 +4,27 @@
   <script defer src="/static/tryout.js" nonce="{{g.script_nonce}}"></script>
 {% endblock %}
 {% block gate_link %}
-  <a class="textlink" href="/login">Member sign-in {{icon('arrow-right')}}</a>
+  <a class="textlink" href="/login">Sign in {{icon('arrow-right')}}</a>
 {% endblock %}
 {% block form %}
 <div class="eyebrow try-kicker"><i class="rule"></i>Test account</div>
 <h1>Try Chapter Hub</h1>
-<p id="intro">Explore a sample chapter as a member, officer or alumnus. All you need is your name.</p>
+<p id="intro">Explore a sample chapter. Switch roles anytime.</p>
 <form id="try-form" autocomplete="off">
   <label for="try-name">Your name
     <input id="try-name" type="text" maxlength="60" required autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Name or nickname" aria-describedby="try-privacy">
+  </label>
+  <label for="try-start">Start with
+    <select id="try-start" autocomplete="off">
+      <option value="" data-person="member" data-route="/">This week · Member</option>
+      <option value="attendance" data-person="warning" data-route="/attendance">Attendance warnings</option>
+      <option value="secretary" data-person="secretary" data-route="/meeting/1/qr">Run check-in · Secretary</option>
+      <option value="check-in" data-person="member" data-route="/practice-check-in">Member check-in</option>
+      <option value="events" data-person="president" data-route="/calendar#publish">Publish a meeting</option>
+      <option value="committee" data-person="service" data-route="/meeting-obligations#committee-7">Committee report</option>
+      <option value="service" data-person="service" data-route="/service">Review service hours</option>
+      <option value="alumni" data-person="alumni" data-route="/alumni">Alumni workspace</option>
+    </select>
   </label>
   <button class="btn orange" id="start-test" disabled><span>Create test account</span>{{icon('arrow-right')}}</button>
   <button class="textlink cancel-test" type="button" id="cancel-test" hidden>Cancel</button>

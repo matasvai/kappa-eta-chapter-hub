@@ -134,7 +134,12 @@ def test_roster_trial_and_csv_safety():
         "@Sample Name", "nonce", "https://example.test", workspace_schema()
     ).test_client()
     headers = {"X-Sample-Person": "secretary"}
-    assert "At the limit" in guest.get("/attendance-roster", headers=headers).text
+    assert "Limit exceeded" in guest.get("/attendance-roster", headers=headers).text
+    profile = guest.get("/attendance-roster?member=warning", headers=headers).text
+    assert all(
+        level in profile
+        for level in ("At the limit", "One absence left", "Limit exceeded")
+    )
     data = rows(guest.get("/attendance-roster?format=csv", headers=headers))
     assert "'@Sample Name" in str(data)
     assert (

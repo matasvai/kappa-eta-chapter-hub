@@ -345,23 +345,22 @@ def test_sample_calendar_and_updates_stay_in_memory():
     assert "Campus cleanup" in guest.get("/updates").text
     assert guest.get("/settings/calendar").status_code == 404
     assert guest.get("/calendar/subscribe.ics").status_code == 404
-    assert (
-        guest.post(
-            "/publish", headers=admin, data=event_values(count=4, frequency="weekly")
-        ).status_code
-        == 302
+    created = guest.post(
+        "/publish", headers=admin, data=event_values(count=4, frequency="weekly")
     )
+    assert created.status_code == 302
+    assert re.fullmatch(r"/meeting/[0-9]+", created.location)
     assert guest.get("/calendar").text.count("Community cleanup") == 4
     assert "New event" in guest.get("/updates").text
     assert (
         guest.post(
-            "/meeting/6/edit",
+            created.location + "/edit",
             headers=admin,
             data=event_values(place="Athletics", reason="Rain", revision=0),
         ).status_code
         == 302
     )
-    assert "Rain" in guest.get("/meeting/6").text
+    assert "Rain" in guest.get(created.location).text
 
 
 def test_reclassification_has_an_audit_trail_and_a_single_revision(chapter):
@@ -456,3 +455,77 @@ def test_changing_a_role_revokes_calendar_links_for_members_and_admin(chapter):
     )
     guest.get(admin_url, 404)
     admin.get("/settings/access")
+
+
+def test_committee_notifications_follow_assignment_and_receipt(chapter, monkeypatch):
+    import chapter_updates
+
+    president, secretary, head, other = (
+        chapter.login(who) for who in ("admin", "secretary", "member", "other")
+    )
+    now = datetime.now(EASTERN)
+    uid = chapter.ids["member"]
+    event = chapter.event(
+        president,
+        "committee",
+        required_people=[uid, chapter.ids["other"]],
+        title="Outreach planning",
+        starts=(now - timedelta(days=4)).strftime("%Y-%m-%dT14:00"),
+    )
+    route = f"/committee-reports/{event}"
+    target = f"/meeting-obligations#committee-{event}"
+    assert president.post(route + "/assign", head=uid).status_code == 302
+    for page in ("/", "/updates"):
+        assert "Record the committee end time" in head.get(page).text
+        assert "Record the committee end time" not in other.get(page).text
+    # A reassignment removes the task immediately, including from the previous head's inbox.
+    president.post(route + "/assign", head=chapter.ids["other"])
+    assert "Record the committee end time" not in head.get("/updates").text
+    assert "Record the committee end time" in other.get("/updates").text
+    president.post(route + "/assign", head=uid)
+    ended = (now - timedelta(days=3)).strftime("%Y-%m-%dT16:00")
+    assert head.post(route + "/ended", ended=ended).status_code == 302
+    assert "Committee report overdue" in head.get("/").text
+    with monkeypatch.context() as m:
+
+        class BeforeDeadline(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime.fromisoformat(ended).replace(tzinfo=EASTERN).astimezone(
+                    tz
+                ) + timedelta(hours=12)
+
+        m.setattr(chapter_updates, "datetime", BeforeDeadline)
+        inbox = head.get("/updates").text
+        assert "Committee attendance due" in inbox
+        keys = re.findall(r'name="notice" value="([0-9a-f]{32})"', inbox)
+        head.post("/updates", action="all", notice=keys)
+        assert "Committee attendance due" not in head.get("/updates?view=unread").text
+    assert "Committee report overdue" in head.get("/updates?view=unread").text
+    assert (
+        head.post(route + "/send", attendance="Test roster details").status_code == 302
+    )
+    assert "Committee report overdue" not in head.get("/").text
+    for person in (president, secretary, head, other):
+        inbox = person.get("/updates").text
+        assert "Test roster details" not in inbox
+        for screen in (inbox, person.get("/").text):
+            assert ("Review committee attendance" in screen) == (person == secretary)
+    entry = secretary.get("/updates").text
+    form = next(
+        piece
+        for piece in entry.split("</form>")
+        if "Review committee attendance" in piece
+    )
+    key = re.search(r'name="notice" value="([0-9a-f]{32})"', form)[1]
+    assert secretary.post("/updates", action="open", notice=key).location == target
+    assert "Review committee attendance" in secretary.get("/").text
+    assert "Test roster details" in secretary.get(target).text
+    assert "Test roster details" not in president.get(target).text
+    assert other.post(route + "/acknowledge").status_code == 403
+    assert secretary.post(route + "/acknowledge").status_code == 302
+    assert "Review committee attendance" not in secretary.get("/updates").text
+    assert "Review committee attendance" not in secretary.get("/").text
+    assert "Secretary acknowledged attendance" in head.get("/updates").text
+    assert "Secretary acknowledged attendance" not in other.get("/updates").text
+    assert secretary.post("/updates", action="open", notice=key).location == "/updates"

@@ -15,7 +15,7 @@ from flask import (
 )
 
 from attendance_policy import LIMITS, RESTRICTED, attendance_warnings, current_term
-from bylaw_agenda import register_bylaw_agenda
+from bylaw_agenda import committee_actions, register_bylaw_agenda
 from chapter_ballots import next_motion_notice, next_open_vote, register_ballots
 from chapter_board import register_board
 from chapter_calendar import register_calendar
@@ -215,6 +215,7 @@ def register_workspace(app, db, people, officers, unique_violation):
         )
         actions = []
         if page == "week":
+            actions.extend(committee_actions(db(), instant))
             unanswered = [r for r in week if r["needs_rsvp"] and not r["check_in_open"]]
             if unanswered:
                 actions.append(

@@ -33,6 +33,45 @@ def show_time(value):
     return value.astimezone(EASTERN).strftime("%b %-d, %Y · %-I:%M %p %Z")
 
 
+def committee_actions(con, now):
+    """Keep unfinished work on This week even after the 30-day inbox window."""
+    rows = con.execute(
+        """select e.id, e.title, e.starts, r.head, r.ended, r.sent, r.acknowledged
+           from committee_reports r join events e on e.id=r.event
+           where e.attendance_category='committee' and e.cancelled_at is null
+             and (r.head=%s or (%s and r.sent is not null and r.acknowledged is null))
+           order by e.starts,e.id""",
+        (g.person, g.role == "Secretary"),
+    ).fetchall()
+    g.is_committee_head = any(row["head"] == g.person for row in rows)
+    tasks = {}
+    for row in rows:
+        if row["sent"]:
+            if g.role == "Secretary" and not row["acknowledged"]:
+                tasks.setdefault("receipt", ("Review committee attendance", row))
+            continue
+        if row["starts"] > now.isoformat()[:16]:
+            continue
+        label = "Record the committee end time"
+        if row["ended"]:
+            deadline = due_time(row["ended"])
+            label = (
+                "Committee report overdue"
+                if now > deadline
+                else "Send committee attendance"
+            )
+        tasks.setdefault("head", (label, row))
+    return [
+        (
+            "clipboard-list",
+            label,
+            row["title"],
+            url_for("meeting_obligations", _anchor=f"committee-{row['id']}"),
+        )
+        for label, row in tasks.values()
+    ]
+
+
 def register_bylaw_agenda(app, db, people):
 
     @app.context_processor
@@ -43,6 +82,8 @@ def register_bylaw_agenda(app, db, people):
             or request.endpoint == "qr_arrivals"
         ):
             return {}
+        if "is_committee_head" in g:
+            return {"is_committee_head": g.is_committee_head}
         assigned = (
             db()
             .execute(

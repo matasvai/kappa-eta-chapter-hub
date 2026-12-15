@@ -18,7 +18,9 @@
   const visits = new Map();
   let worker, active, busy, ready, current;
   let serial = 0, navigation = 0;
-  let practice = location.hash === "#check-in";
+  const startingView = pick("try-start");
+  const intro = pick("intro");
+  const defaultIntro = intro.textContent;
   let startTimer;
   let uploadReader;
 
@@ -41,8 +43,25 @@
     form.setAttribute("aria-busy", String(value));
     startButton.disabled = value;
     input.readOnly = value;
+    startingView.disabled = value;
     startButton.querySelector("span").textContent = value ? "Opening the Hub…" : "Create test account";
     pick("cancel-test").hidden = !value;
+  }
+
+  const introductions = {
+    attendance: "See which absences triggered Jamie’s three warnings.",
+    secretary: "Open a sample code as Secretary, then try it as a member.",
+    "check-in": "Confirm your attendance with a sample code.",
+    events: "Schedule a meeting as the chapter President.",
+    committee: "Send a late attendance report as committee head.",
+    service: "Review a member’s hours as the service officer.",
+    alumni: "Explore alumni events and mentoring opportunities."
+  };
+  function updateStart() {
+    intro.textContent = introductions[startingView.value] || defaultIntro;
+    pick("share-try").value = "";
+    pick("share-try").hidden = true;
+    pick("copy-try").querySelector("span").textContent = "Copy test link";
   }
 
   function dispose() {
@@ -69,15 +88,14 @@
     document.title = "Try the Hub · Kappa Eta Chapter Hub";
     input.value = "";
     input.setCustomValidity("");
-    pick("share-try").hidden = true;
-    pick("copy-try").querySelector("span").textContent = "Copy test link";
+    startingView.value = "";
+    updateStart();
     message("");
     opening(false);
   }
 
   function finish(text = "Test ended. Your account and changes have been cleared.") {
     dispose();
-    practice = false;
     history.replaceState(null, "", entryURL);
     message(text);
     input.focus({preventScroll:true});
@@ -331,8 +349,12 @@
       if (ticket !== navigation) return;
       active = true;
       input.value = "";
-      if (practice) await go(routeURL("/practice-check-in"),{method:"POST"});
-      else await go(routeURL("/"));
+      // Only use a known starting view. A shared URL never supplies a route,
+      // account name, form data, or an active check-in code.
+      const entry = startingView.selectedOptions[0];
+      role.value = entry.dataset.person;
+      const method = entry.value === "check-in" ? "POST" : "GET";
+      await go(routeURL(entry.dataset.route),{method});
     } catch {
       if (ticket === navigation) failed();
     }
@@ -348,14 +370,18 @@
   pick("cancel-test").addEventListener("click", () => finish("Test cancelled."));
   pick("trial-home").addEventListener("click", () => go(routeURL("/")));
   role.addEventListener("change", () => go(routeURL(role.value === "alumni" ? "/alumni" : "/")));
+  startingView.addEventListener("change",updateStart);
   pick("copy-try").addEventListener("click", async event => {
     const button = event.currentTarget;
+    const selected = startingView.value;
+    const link = selected ? entryURL + "#" + selected : entryURL;
     try {
-      await navigator.clipboard.writeText(entryURL);
-      button.querySelector("span").textContent = "Test link copied";
+      await navigator.clipboard.writeText(link);
+      if (startingView.value === selected) button.querySelector("span").textContent = "Test link copied";
     } catch {
+      if (startingView.value !== selected) return;
       const field = pick("share-try");
-      field.value = entryURL;
+      field.value = link;
       field.hidden = false;
       field.select();
       button.querySelector("span").textContent = "Select and copy the link";
@@ -372,7 +398,16 @@
   window.addEventListener("pageshow",event => {
     if (event.persisted) dispose();
   });
-  if (practice) pick("intro").textContent = "You scanned a sample code. Try check-in in your own private copy of the chapter.";
-  history.replaceState(null,"",entryURL);
+  function selectSharedView() {
+    if (active || startingView.disabled || location.hash === "#sign-in") return;
+    const requestedStart = location.hash.slice(1);
+    history.replaceState(null,"",entryURL);
+    const match = [...startingView.options].find(option => option.value === requestedStart);
+    startingView.value = match?.value || "";
+    updateStart();
+  }
+
   dispose();
+  selectSharedView();
+  window.addEventListener("hashchange", selectSharedView);
 })();

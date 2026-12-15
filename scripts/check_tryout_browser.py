@@ -158,9 +158,104 @@ def operations(page):
         frame.get_by_text("Export CSV").click()
     assert "Maya Chen" in download.value.path().read_text()
     switch("warning", "Jamie Park")
-    expect(frame.locator("main")).to_contain_text("At the limit")
+    for severity in ("Limit exceeded", "At the limit", "One absence left"):
+        expect(frame.locator(".attendance-warning")).to_contain_text(severity)
     end(page)
     print("Secretary and member QR, group roll, CSV export and warning account passed.")
+
+
+def shared_entry_points(context, url):
+    """Open a share link in a fresh tab with no name or records from its sender."""
+    sender = context.new_page()
+    # Exercise the copy fallback without modifying a user's system clipboard.
+    sender.add_init_script(
+        "Object.defineProperty(navigator, 'clipboard', {value: undefined})"
+    )
+    sender.goto(url)
+    sender.locator("#try-name").fill("Private Example")
+    sender.locator("#try-start").select_option("attendance")
+    sender.locator("#copy-try").click()
+    expect(sender.locator("#share-try")).to_have_value(url + "#attendance")
+    sender.locator("#try-start").select_option("committee")
+    expect(sender.locator("#share-try")).to_be_hidden()
+    sender.locator("#copy-try").click()
+    expect(sender.locator("#share-try")).to_have_value(url + "#committee")
+    sender.goto(url + "#secretary")
+    expect(sender.locator("#try-start")).to_have_value("secretary")
+    expect(sender.locator("#share-try")).to_be_hidden()
+    sender.close()
+
+    routes = [
+        ("attendance", "warning", "My attendance"),
+        ("secretary", "secretary", "Run check-in"),
+        ("check-in", "member", "Confirm attendance"),
+        ("events", "president", "Chapter calendar"),
+        ("committee", "service", "Meeting obligations"),
+        ("service", "service", "Service hours"),
+        ("alumni", "alumni", "Alumni workspace"),
+        ("unknown", "member", "This week"),
+    ]
+    for fragment, person, heading in routes:
+        page = context.new_page()
+        page.set_viewport_size({"width": 320, "height": 710})
+        page.goto(url + "#" + fragment)
+        blank(page)
+        expect(page.locator("#try-start")).to_have_value(
+            fragment if fragment != "unknown" else ""
+        )
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= window.innerWidth"
+        )
+        page.locator("#try-name").fill("New Example")
+        page.locator("#start-test").click()
+        frame = page.frame_locator("iframe")
+        expect(frame.locator("h1")).to_have_text(heading, timeout=45000)
+        expect(page.locator("#view-as")).to_have_value(person)
+        expect(frame.locator("body")).not_to_contain_text("Private Example")
+        assert page.url == url
+        if fragment == "attendance":
+            expect(
+                frame.locator(".attendance-warning article .absence-events")
+            ).to_have_count(3)
+            frame.locator(
+                ".attendance-warning article .absence-events summary"
+            ).first.click()
+            expect(
+                frame.locator(".attendance-warning article .absence-events a").first
+            ).to_be_visible()
+        elif fragment == "committee":
+            report = frame.locator("#committee-7")
+            expect(report).to_contain_text("Report overdue")
+            report.locator("textarea").fill("Private roll example")
+            report.get_by_text("Send report to Secretary").click()
+            expect(report).to_contain_text("Delivered to Secretary")
+            page.locator("#view-as").select_option("secretary")
+            expect(frame.locator(".account")).to_contain_text("Maya Chen")
+            frame.locator('.mobile-shortcuts a[data-hub$="/updates"]').click()
+            notice = frame.locator(".inbox-open").filter(
+                has_text="Review committee attendance"
+            )
+            expect(notice).not_to_contain_text("Private roll example")
+            notice.click()
+            expect(report).to_contain_text("Private roll example")
+            report.get_by_text("Acknowledge receipt").click()
+            expect(report).to_contain_text("Receipt acknowledged")
+            page.locator("#view-as").select_option("service")
+            expect(frame.locator(".account")).to_contain_text("Sam Rivera")
+            frame.locator('.mobile-shortcuts a[data-hub$="/updates"]').click()
+            expect(frame.locator("main")).to_contain_text(
+                "Secretary acknowledged attendance"
+            )
+        elif fragment == "check-in":
+            expect(frame.locator("input[name=code]")).to_have_value(
+                re.compile("[0-9A-F]{12}")
+            )
+        elif fragment == "events":
+            expect(frame.locator("#publish form")).to_be_visible()
+        end(page)
+        expect(page.locator("#try-start")).to_have_value("")
+        page.close()
+    print("Shared starts, warning details, committee submission and receipt passed.")
 
 
 def check(context, origin):
@@ -210,6 +305,7 @@ def check(context, origin):
     print("Leaving the site, reload, End test and history restoration passed.")
 
     operations(first)
+    shared_entry_points(context, url)
     assert not context.cookies()
     for method, resource in requests:
         assert method == "GET"
@@ -219,6 +315,7 @@ def check(context, origin):
             for marker in (
                 "Example",
                 "Private volunteer",
+                "Private roll",
                 "Practice gathering",
                 "West lawn",
                 "Manual review",

@@ -2,7 +2,10 @@
 .try-kicker { color: var(--ts-accent); margin-bottom: 8px; }
 .gate-form #try-form { margin-bottom: 18px; }
 #try-form label { margin-bottom: 10px; }
-#try-name { border-color: #647b96; font-size: 16px; }
+#try-name, #try-start { border-color: #647b96; font-size: 16px; }
+#try-start { min-height: 49px; margin-top: 6px; }
+#try-form label[for=try-start] { margin-bottom: 12px; }
+.gate-form #intro { min-height: 3em; }
 #try-name::placeholder { color: var(--ts-muted-ink); }
 #try-form .btn[disabled] { cursor: progress; }
 #try-form[aria-busy=true] .btn .icon { display: none; }
@@ -90,6 +93,8 @@ body.in-test > :not(#trial) { display: none; }
   .test-switch select { width: 48vw; padding-inline: 6px; }
   .try-kicker { font-size: 11px; }
   .try-privacy { padding-bottom: 14px; }
+  .gate-form #try-form { margin-top: 14px; }
+  .gate-form #intro { font-size: 15px; margin-block: 10px 0; }
   .gate-form h1 { font-size: clamp(28px, 8vw, 34px); }
 }
 

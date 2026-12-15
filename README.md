@@ -8,6 +8,13 @@ The `beta` branch runs a shared, invitation-only chapter workspace on Vercel and
 
 Send [the test link](https://kappa-eta-hub-beta.vercel.app/try) to anyone who wants to try the Hub. Enter a name or nickname. Use **View as** to try officer and alumni tools or view an attendance warning. Choose **End test**, reload, close the tab or navigate away to clear the test. A new visit starts with a fresh sample chapter.
 
+To demonstrate one workflow, choose **Start with** and then **Copy test link**. Each recipient gets a fresh sample chapter. You can also share a starting point directly.
+
+- [Attendance warnings](https://kappa-eta-hub-beta.vercel.app/try#attendance) shows Jamie at three absence levels. Open the counted events. As Secretary, correct the food drive mark and return to Jamie to see the warning change.
+- [Secretary check-in](https://kappa-eta-hub-beta.vercel.app/try#secretary) opens the meeting. Choose **Open check-in**, then **Try as member**. The [member practice link](https://kappa-eta-hub-beta.vercel.app/try#check-in) starts a separate scan.
+- [Committee attendance](https://kappa-eta-hub-beta.vercel.app/try#committee) starts with an overdue report. Send it, switch to Secretary and acknowledge the report from the inbox. The Social Service Officer is the sample committee head and receives the acknowledgment.
+- [Publish a meeting](https://kappa-eta-hub-beta.vercel.app/try#events), [review service hours](https://kappa-eta-hub-beta.vercel.app/try#service) or [explore alumni tools](https://kappa-eta-hub-beta.vercel.app/try#alumni).
+
 Every tab runs the same chapter views in a dedicated browser worker with an in-memory SQLite database. The test has no hosted account or invitation and cannot see chapter records. Use the Secretary’s **Try as member** link to practice both sides of a QR check-in in one tab. Each device gets its own sample chapter. Files that visitors download remain on their devices.
 
 ## Start a chapter pilot
@@ -24,6 +31,7 @@ Every tab runs the same chapter views in a dedicated browser worker with an in-m
 - **Members** can choose which contact details to share in the directory. Login email stays private. The inbox shows recent notices, decisions, upcoming events, attendance changes and officer work. **My attendance** shows semester warnings for officer review. No disciplinary action happens automatically.
 - **Secretary** can filter and export the roll, see members with warnings, record excuse decisions and publish versioned minutes. Drafts stay with the Secretary. Each revision supports a PDF up to 1 MiB.
 - **Social Service Officer** can approve or decline entries, filter review history and export semester totals by member. The date of service determines the semester. Pending hours stay separate from approved hours.
+- **Committee heads** record the end of a committee meeting under **Meeting obligations**, then send attendance within 48 hours. Opening the notification leaves the Secretary’s task in place until they acknowledge receipt. The Secretary records individual marks separately.
 - **Officers** can track assignments and follow-up work. The President can edit, archive and restore notices and resources. Member votes are associated with accounts in the database.
 - **President and Secretary** can preview newsletters and events under **Publications**. Confirm the audience before publishing. Public links are available only for public items. Alumni have their own workspace for RSVPs, newsletters and mentoring interests.
 - **Administrator** can pause access, replace an invitation and transfer administration to an active officer. Both accounts sign in again after a transfer. Use **Settings → Term handoffs** for transition notes. **Dues ledger** opens the ATO Portal. **Budget / reimbursements** stays unconfigured until the administrator adds the chapter’s member-facing MoneyMinder URL under Settings.

@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
+from bylaw_agenda import due_time
+
 EASTERN = ZoneInfo("America/New_York")
 WINDOW = timedelta(days=30)
 
@@ -65,6 +67,22 @@ with viewer as (
     where m.closed is null and not exists(select 1 from motion_votes b where b.motion=m.id and b.person=v.person)
         and (f.motion is null or exists(select 1 from motion_electorate b where b.motion=m.id and b.person=v.person))
     union all
+    select case when c.ended is null then 'committee_end' else 'committee_due' end,
+           e.id,e.title,coalesce(c.ended,e.starts),null,'committee'
+    from committee_reports c join events e on e.id=c.event cross join viewer v
+    where c.head=v.person and c.sent is null and e.starts<=v.wall_now
+        and e.attendance_category='committee' and e.cancelled_at is null
+    union all
+    select 'committee_received',e.id,e.title,c.sent,null,'committee'
+    from committee_reports c join events e on e.id=c.event cross join viewer v
+    where v.role='Secretary' and c.sent is not null and c.acknowledged is null
+        and e.attendance_category='committee' and e.cancelled_at is null
+    union all
+    select 'committee_ack',e.id,e.title,c.acknowledged,null,'committee'
+    from committee_reports c join events e on e.id=c.event cross join viewer v
+    where c.head=v.person and c.acknowledged is not null
+        and e.attendance_category='committee' and e.cancelled_at is null
+    union all
     select 'handoff',h.id,h.role,h.sent_at,h.term,'handoffs'
     from officer_handoffs h cross join viewer v where h.recipient=v.person and h.received_at is null
 )
@@ -86,6 +104,11 @@ LABELS = {
     "vote": ("Voting open", "circle-check"),
     "scheduled_vote": ("Upcoming vote", "circle-check"),
     "handoff": ("Term handoff", "clipboard-list"),
+    "committee_end": ("Record the committee end time", "clock"),
+    "committee_due": ("Committee attendance due", "clock"),
+    "committee_late": ("Committee report overdue", "clock"),
+    "committee_received": ("Review committee attendance", "clipboard-list"),
+    "committee_ack": ("Secretary acknowledged attendance", "circle-check"),
 }
 
 
@@ -118,6 +141,14 @@ def describe(row):
         link = url_for("votes", _anchor=f"motion-{item}")
         if kind == "scheduled_vote":
             label += local_stamp(extra).strftime(" · Opens %b %-d at %-I:%M %p ET")
+    elif target == "committee":
+        link = url_for("meeting_obligations", _anchor=f"committee-{item}")
+        if kind == "committee_due":
+            label += (
+                due_time(row["happened"])
+                .astimezone(EASTERN)
+                .strftime(" · %b %-d, %-I:%M %p ET")
+            )
     elif target == "handoffs":
         link = "/handoffs"
         label += " · " + extra
@@ -153,6 +184,10 @@ def inbox(con):
     result = []
     for row in data:
         stamp = local_stamp(row["happened"])
+        if row["kind"] == "committee_due" and now > due_time(row["happened"]):
+            # A previously read reminder becomes a new notice at the deadline.
+            row["kind"] = "committee_late"
+            stamp = due_time(row["happened"]).astimezone(EASTERN)
         if row["kind"] == "reminder":
             stamp = (stamp.astimezone(UTC) - timedelta(minutes=g.reminder)).astimezone(
                 EASTERN

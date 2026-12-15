@@ -151,3 +151,37 @@ def test_budget_stays_unconfigured_in_temporary_workspace():
             guest.post("/settings/moneyminder", headers=as_person(profile)).status_code
             == 404
         )
+
+
+def test_trial_warning_examples_follow_corrections_and_do_not_change_member():
+    demo = visitor("Casey Demo")
+    warning = as_person("warning")
+    secretary = as_person("secretary")
+    screen = demo.get("/attendance", headers=warning).text
+    for label in ("Limit exceeded", "At the limit", "One absence left"):
+        assert label in screen
+    for meeting in (
+        "Chapter planning meeting",
+        "Food drive shift",
+        "Formal chapter meeting",
+    ):
+        assert meeting in screen
+    assert "Attendance warning" not in demo.get("/").text
+    change = demo.post(
+        "/meeting/6/roll",
+        headers=secretary,
+        data={
+            "person": "warning",
+            "reason": "Verified sign-in sheet",
+            "previous": "Absent",
+            "value": "Present",
+        },
+    )
+    assert change.status_code == 302
+    revised = demo.get("/attendance", headers=warning).text
+    assert "Limit exceeded" not in revised and "Verified sign-in sheet" in revised
+    assert "At the limit" in revised and "One absence left" in revised
+    assert "Verified sign-in sheet" not in demo.get("/updates").text
+    assert (
+        "Limit exceeded" in visitor("New test").get("/attendance", headers=warning).text
+    )
