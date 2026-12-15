@@ -50,8 +50,17 @@ def operations(page):
 
     def nav(path):
         link = frame.locator(f'#workspace-nav a[data-hub$="/{path}"]')
-        if not link.is_visible():
-            frame.locator(".mobilemenu").click()
+        # During frame replacement an unstyled desktop link can appear before
+        # the phone layout and menu handler have loaded.
+        menu = frame.locator(".mobilemenu")
+        expect(menu).to_be_visible()
+        page.wait_for_function(
+            """() => document.querySelector('#trial-screen iframe')
+               ?.contentDocument?.readyState === 'complete'"""
+        )
+        if menu.get_attribute("aria-expanded") == "false":
+            menu.click()
+        expect(menu).to_have_attribute("aria-expanded", "true")
         link.click()
         expect(
             frame.locator(f'#workspace-nav a.active[data-hub$="/{path}"]')
@@ -65,6 +74,7 @@ def operations(page):
 
     shortcut("updates")
     frame.locator("button[value=all]").click()
+    expect(frame.get_by_text("Marked the displayed updates as read.")).to_be_visible()
     expect(frame.locator(".inbox-row.is-new")).to_have_count(0)
     nav("service")
     frame.locator("input[name=title]").fill("Practice service")
