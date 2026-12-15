@@ -1,12 +1,13 @@
 """Secretary attendance overview, event roll and individual attendance history."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from flask import abort, g, render_template, request
+from flask import abort, flash, g, redirect, render_template, request, url_for
 
-from attendance_policy import RESTRICTED, current_term
+from attendance_policy import RESTRICTED, attendance_warnings, current_term
+from chapter_exports import csv_download
 
 EASTERN = ZoneInfo("America/New_York")
 MARKS = ("Present", "Late", "Absent", "Excused", "Unmarked")
@@ -15,6 +16,7 @@ PERSON_SORTS = {
     "first": "First name (A–Z)",
     "missed": "Most unexcused absences",
     "present": "Most present marks",
+    "warning": "Attendance warnings first",
 }
 EVENT_SORTS = {
     "last": "Last name (A–Z)",
@@ -34,19 +36,154 @@ def by_name(name):
     return parts[-1], parts[0]
 
 
-def records(con, event=None, person=None):
-    """Use current marks with the audit detail from the latest change."""
+def records(con, *, event=None, person=None, term=None, now=None):
+    """Only fetch audit details for the requested meeting or member."""
+    if event is not None:
+        where, params = "m.event=%s", (event,)
+    else:
+        where = "m.person=%s AND e.academic_term=%s AND e.starts<=%s AND e.cancelled_at IS NULL"
+        params = (person, term, now)
     return con.execute(
-        """SELECT m.event,m.person,m.value,c.reason,c.at,e.title,e.starts
+        f"""SELECT m.event,m.person,m.value,m.value as mark,c.reason,c.at,e.title,e.starts,
+        e.id,e.cancelled_at,e.academic_term,e.attendance_category,
+        exists(select 1 from event_required er where er.event=e.id and er.person=m.person) as required_for_member
         FROM marks m JOIN events e ON e.id=m.event
         LEFT JOIN changes c ON c.id=(
             SELECT max(ch.id) FROM changes ch WHERE ch.event=m.event AND ch.person=m.person
-        ) WHERE (%s::integer IS NULL OR m.event=%s) AND (%s::text IS NULL OR m.person=%s)""",
-        (event, event, person, person),
+        ) WHERE {where}""",
+        params,
     ).fetchall()
 
 
+def semester_summary(con, term, now):
+    """Count the roll in SQL. Only absences need individual bylaw checks."""
+    past = "e.academic_term=%s AND e.starts<=%s AND e.cancelled_at IS NULL"
+    counts = Counter()
+    members = set()
+    for row in con.execute(
+        f"""SELECT m.person,m.value,count(*) AS n FROM marks m JOIN events e ON e.id=m.event
+            WHERE {past} GROUP BY m.person,m.value""",
+        (term, now),
+    ):
+        members.add(row["person"])
+        counts[row["person"], row["value"]] = row["n"]
+    absences = defaultdict(list)
+    for row in con.execute(
+        f"""SELECT e.id,e.title,e.starts,e.academic_term,e.cancelled_at,e.attendance_category,
+            m.person,m.value AS mark,er.person IS NOT NULL AS required_for_member
+            FROM marks m JOIN events e ON e.id=m.event
+            LEFT JOIN event_required er ON er.event=m.event AND er.person=m.person
+            WHERE {past} AND m.value IN ('Absent','Excused')""",
+        (term, now),
+    ):
+        absences[row["person"]].append(row)
+    warnings = {
+        person: attendance_warnings(entries, term, now)
+        for person, entries in absences.items()
+    }
+    return members, counts, warnings
+
+
+LEVELS = {"over": "Limit exceeded", "at": "At the limit", "near": "One absence left"}
+
+
+def export_roll(rows, selected, member, term, people):
+    if selected or member:
+        return csv_download(
+            "chapter-attendance",
+            [
+                "Semester",
+                "Meeting",
+                "Start (ET)",
+                "Member",
+                "Mark",
+                "Updated (ET)",
+                "Event status",
+            ],
+            (
+                [
+                    term,
+                    selected["title"] if selected else r["title"],
+                    selected["starts"] if selected else r["starts"],
+                    people[member][0] if member else r["name"],
+                    r["mark"],
+                    r["at"] or "",
+                    "Cancelled"
+                    if selected and selected["cancelled_at"]
+                    else "Scheduled",
+                ]
+                for r in rows
+            ),
+        )
+    return csv_download(
+        "chapter-attendance-totals",
+        ["Semester", "Member", *MARKS[:-1], "Review"],
+        (
+            [term, r["name"], *(r[mark.lower()] for mark in MARKS[:-1]), r["level"]]
+            for r in rows
+        ),
+    )
+
+
 def register_roster(app, db, people):
+    @app.post("/attendance-roster/<int:event>/mark")
+    def mark_group(event):
+        if g.role != "Secretary":
+            abort(403)
+        con = db()
+        row = con.execute("select * from events where id=%s", (event,)).fetchone()
+        if not row:
+            abort(404)
+        now = datetime.now(EASTERN)
+        if row["cancelled_at"] or row["starts"] > now.isoformat()[:16]:
+            flash("Group marking is only available after a meeting starts.")
+            abort(400)
+        selected = set(request.form.getlist("person"))
+        value = request.form.get("value")
+        reason = request.form.get("reason", "").strip()
+        if (
+            not selected
+            or not selected.issubset(people)
+            or value not in MARKS[:-1]
+            or not 1 <= len(reason) <= 200
+        ):
+            flash("Choose active members, an attendance mark and a reason.", "error")
+            abort(400)
+        if row["attendance_category"] in RESTRICTED:
+            required = {
+                r["person"]
+                for r in con.execute(
+                    "select person from event_required where event=%s", (event,)
+                )
+            }
+            if not selected.issubset(required):
+                abort(400)
+        # The same chapter write lock guards manual corrections and QR scans.
+        # Skip any marks created while the Secretary was selecting members.
+        recorded = {
+            r["person"]
+            for r in con.execute("select person from marks where event=%s", (event,))
+        }
+        fresh = sorted(selected - recorded)
+        if fresh:
+            con.cursor().executemany(
+                "insert into marks(event,person,value) values(%s,%s,%s)",
+                ((event, person, value) for person in fresh),
+            )
+            con.cursor().executemany(
+                """insert into changes(event,person,actor,previous,value,reason,at)
+                   values(%s,%s,%s,'Unmarked',%s,%s,%s)""",
+                (
+                    (event, person, g.person, value, reason, now.isoformat())
+                    for person in fresh
+                ),
+            )
+        message = f"{len(fresh)} marked {value}."
+        if len(fresh) < len(selected):
+            message += f" Kept {len(selected) - len(fresh)} existing marks."
+        flash(message)
+        return redirect(url_for("attendance_roster", event=event))
+
     @app.get("/attendance-roster")
     def attendance_roster():
         if g.role != "Secretary":
@@ -111,6 +248,7 @@ def register_roster(app, db, people):
         mark_filter = requested_mark if requested_mark in MARKS else ""
         scoped = selected and selected["attendance_category"] in RESTRICTED
 
+        warnings = {}
         if selected:
             event_id = selected["id"]
             marked = {row["person"]: row for row in records(con, event=event_id)}
@@ -137,23 +275,16 @@ def register_roster(app, db, people):
                 )
             sorts = EVENT_SORTS
         else:
-            past = {
-                event["id"]
-                for event in meetings
-                if event["term"] == term
-                and not event["cancelled_at"]
-                and event["starts"] <= now.strftime("%Y-%m-%dT%H:%M")
-            }
-            history = [
-                row for row in records(con, person=member) if row["event"] in past
-            ]
+            wall = now.isoformat()[:16]
             if member:
+                history = records(con, person=member, term=term, now=wall)
+                warnings[member] = attendance_warnings(history, term, wall)
                 rows = [
                     dict(row, mark=row["value"], name=row["title"]) for row in history
                 ]
                 sorts = HISTORY_SORTS
             else:
-                counts = Counter((row["person"], row["value"]) for row in history)
+                members, counts, warnings = semester_summary(con, term, wall)
                 rows = [
                     {
                         "id": person,
@@ -162,11 +293,18 @@ def register_roster(app, db, people):
                         "late": counts[person, "Late"],
                         "absent": counts[person, "Absent"],
                         "excused": counts[person, "Excused"],
+                        "level": LEVELS[warnings[person][0]["level"]]
+                        if warnings.get(person)
+                        else "",
                     }
-                    for person, (name, _) in roll_names(r["person"] for r in history)
+                    for person, (name, _) in roll_names(members)
                 ]
                 sorts = PERSON_SORTS
 
+        totals = Counter(r["mark"] for r in rows) if selected else {}
+        warning_only = (
+            not selected and not member and request.args.get("focus") == "warnings"
+        )
         sort = request.args.get("sort")
         if sort not in sorts:
             sort = next(iter(sorts))
@@ -174,6 +312,7 @@ def register_roster(app, db, people):
             row
             for row in rows
             if query.casefold() in row["name"].casefold()
+            and (not warning_only or row["level"])
             and (
                 not mark_filter
                 or not (selected or member)
@@ -192,13 +331,39 @@ def register_roster(app, db, people):
             rows.sort(key=lambda row: row["present"], reverse=True)
         elif sort == "missed":
             rows.sort(key=lambda row: row["absent"], reverse=True)
+        elif sort == "warning":
+            order = [*LEVELS.values(), ""]
+            rows.sort(key=lambda row: order.index(row["level"]))
         elif sort == "mark":
             rows.sort(key=lambda row: MARKS.index(row["mark"]))
         elif sort == "recent" and selected:
             rows.sort(key=lambda row: row["at"] or "", reverse=True)
 
+        if request.args.get("format") == "csv":
+            return export_roll(rows, selected, member, term, people)
+        batch = bool(
+            selected
+            and not selected["cancelled_at"]
+            and selected["starts"] <= now.isoformat()[:16]
+            and any(r["mark"] == "Unmarked" for r in rows)
+        )
         return render_template(
             "attendance_roster.html",
+            warning_only=warning_only,
+            warnings=warnings.get(member, []),
+            totals=totals,
+            batch=batch,
+            download=url_for(
+                "attendance_roster",
+                format="csv",
+                q=query,
+                mark=mark_filter,
+                sort=sort,
+                term=term,
+                member=member,
+                event=selected["id"] if selected else None,
+                focus="warnings" if warning_only else None,
+            ),
             page="attendance_roster",
             people=people,
             terms=terms,

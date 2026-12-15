@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
 EASTERN = ZoneInfo("America/New_York")
+HISTORY_SIZE = 15
 REVIEWER = {"service": "Social Service Officer", "excuse": "Secretary"}
 ENDPOINT = {"service": "service", "excuse": "excuses"}
 EXCUSE_EVENT_TYPES = {
@@ -53,19 +54,69 @@ def register_requests(app, db, people, unique_violation):
         receipt_timing=receipt_timing,
     )
 
-    def records(kind, condition, values):
+    def records(kind, condition, values, *, offset=None):
+        paging = "LIMIT %s OFFSET %s" if offset is not None else ""
+        order = "q.reviewed_at DESC,q.id DESC" if paging else "q.id DESC"
+        if paging:
+            values = (*values, HISTORY_SIZE + 1, offset)
         return (
             db()
             .execute(
                 f"""
             SELECT q.*, e.title AS meeting, e.starts AS meeting_time FROM chapter_requests q
             LEFT JOIN events e ON e.id=q.event
-            WHERE q.kind=%s AND {condition} ORDER BY q.id DESC
+            WHERE q.kind=%s AND {condition} ORDER BY {order} {paging}
         """,
                 (kind, *values),
             )
             .fetchall()
         )
+
+    def review_history(kind):
+        member = request.args.get("member", "")
+        decision = request.args.get("decision", "")
+        page = request.args.get("p", 1, type=int)
+        reviewed_people = {
+            row["person"]: people[row["person"]]
+            for row in db().execute(
+                "select distinct person from chapter_requests where kind=%s and status!='Pending'",
+                (kind,),
+            )
+        }
+        if (
+            (member and member not in reviewed_people)
+            or decision not in ("", "Approved", "Declined")
+            or not 1 <= page <= 1000000
+        ):
+            abort(400)
+        offset = (page - 1) * HISTORY_SIZE
+        reviewed = records(
+            kind,
+            "q.status!='Pending' AND (%s='' OR q.person=%s) AND (%s='' OR q.status=%s)",
+            (member, member, decision, decision),
+            offset=offset,
+        )
+
+        def link(number):
+            return url_for(
+                ENDPOINT[kind],
+                p=number,
+                member=member or None,
+                decision=decision or None,
+                _anchor="reviewed",
+            )
+
+        return {
+            "entries": reviewed[:HISTORY_SIZE],
+            "people": sorted(
+                reviewed_people.items(), key=lambda data: data[1][0].casefold()
+            ),
+            "member": member,
+            "decision": decision,
+            "page": page,
+            "previous": link(page - 1) if page > 1 else None,
+            "next": link(page + 1) if len(reviewed) > HISTORY_SIZE else None,
+        }
 
     def show(kind, error=None):
         today = datetime.now(EASTERN).date()
@@ -95,7 +146,7 @@ def register_requests(app, db, people, unique_violation):
             officer=reviewer,
             submission_key=request.form.get("submission_key") or uuid4().hex,
             queue=records(kind, "q.status='Pending'", ()) if reviewer else [],
-            reviewed=records(kind, "q.status!='Pending'", ()) if reviewer else [],
+            history=review_history(kind) if reviewer else None,
             approved_minutes=sum(
                 r["minutes"] or 0 for r in mine if r["status"] == "Approved"
             ),

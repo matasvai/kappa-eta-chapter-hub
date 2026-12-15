@@ -18,6 +18,7 @@
               <p class="community-description">{{event.body}}</p>
             </div>
           </div>
+          <p class="hint">The President and Secretary can see your response.</p>
           <form action="{{url_for('alumni_workspace')}}" method="post" class="community-rsvp">
             {{token()}}
             <input type="hidden" name="action" value="rsvp">

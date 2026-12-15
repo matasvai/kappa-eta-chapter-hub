@@ -59,6 +59,10 @@ WHEELS = {
 }
 APP_FILES = (
     "chapter_workspace.py",
+    "chapter_events.py",
+    "chapter_service.py",
+    "chapter_exports.py",
+    "chapter_updates.py",
     "officers.py",
     "transitions.py",
     "chapter_minutes.py",
@@ -91,6 +95,8 @@ TEMPLATES = (
     "components",
     "dues",
     "hub",
+    "event_forms",
+    "updates",
     "minutes",
     "officers",
     "problem",
@@ -99,6 +105,7 @@ TEMPLATES = (
     "qr_attendance",
     "requests",
     "settings",
+    "service_summary",
     "transitions",
 )
 CACHE = ROOT / ".tryout-cache"
@@ -142,6 +149,14 @@ def workspace_schema():
     tables = migration[
         migration.index("create table events (") : migration.index(
             "-- Only the server role"
+        )
+    ]
+    operations = (
+        ROOT / "supabase/migrations/20261215193822_chapter_operations.sql"
+    ).read_text()
+    tables += operations[
+        operations.index("-- Shared chapter tables") : operations.index(
+            "-- Hosted calendar subscriptions"
         )
     ]
     tables = (

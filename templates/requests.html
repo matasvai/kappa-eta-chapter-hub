@@ -2,7 +2,7 @@
 {% from 'components.html' import icon, token, status with context %}
 {% set service_page = kind == 'service' %}
 {% macro entry(r, review=false, full_name=false) %}
-<article class="bodycopy">
+<article class="bodycopy" id="{{'review' if review else 'history' if full_name else 'request'}}-{{r.id}}">
   <strong>{% if service_page %}{{r.title}}{% else %}<a href="/meeting/{{r.event}}">{{r.meeting}}</a>{% endif %}</strong>
   {{status(r.status, r.status == 'Pending')}}
   <p>{% if full_name %}{{people[r.person][0]}} · {% endif %}{% if service_page %}{{'%g'|format(r.minutes / 60)}} hours · {{r.service_date|date('%b %-d, %Y')}}{% else %}{{r.meeting_time|date('%b %-d, %Y · %-I:%M %p')}} ET{% endif %}</p>
@@ -32,6 +32,9 @@
 <div class="columns">
 <div class="stack">
 {% if officer %}
+{% if service_page %}
+<a class="taskrow panel" href="/service/summary">{{icon('users')}}<span><strong>Service totals</strong><small>Review approved and pending hours by semester or export a CSV</small></span>{{icon('arrow-right')}}</a>
+{% endif %}
 <section class="panel"><div class="panelhead"><h2>Awaiting your review</h2>{{status(queue|length|string ~ ' pending', queue|length > 0)}}</div>
 {% if not service_page and queue %}<p class="bodycopy">Record the Judicial Committee’s decision for each request.</p>{% endif %}
 {% for r in queue %}{{entry(r, true, true)}}{% else %}<p class="bodycopy">All caught up.</p>{% endfor %}
@@ -67,11 +70,37 @@
 </form></div>
 {% else %}<p class="bodycopy">The chapter has no meetings on its calendar.</p>{% endif %}
 </section>
-{% if officer and reviewed %}<section class="panel"><div class="panelhead"><h2>Reviewed entries</h2></div>{% for r in reviewed %}{{entry(r, false, true)}}{% endfor %}</section>{% endif %}
+{% if history and (history.entries or history.member or history.decision or history.previous) %}
+<section class="panel" id="reviewed">
+  <div class="panelhead">
+    <h2>Reviewed entries</h2>
+    {% if history.member or history.decision %}<a class="textlink" href="{{url_for(page, _anchor='reviewed')}}">Clear filters</a>{% endif %}
+  </div>
+  <form method="get" action="{{url_for(page, _anchor='reviewed')}}" class="bodycopy directory-search">
+    <label>Member<select name="member">
+      <option value="">All members</option>
+      {% for id, info in history.people %}<option value="{{id}}" {{'selected' if id==history.member}}>{{info[0]}}{{' (archived)' if id not in people}}</option>{% endfor %}
+    </select></label>
+    <label>Decision<select name="decision">
+      <option value="">All decisions</option>
+      {% for value in ['Approved','Declined'] %}<option {{'selected' if value==history.decision}}>{{value}}</option>{% endfor %}
+    </select></label>
+    <button type="submit" class="btn secondary">Filter history</button>
+  </form>
+  {% for r in history.entries %}{{entry(r, false, true)}}{% else %}<p class="bodycopy">No matching reviews.</p>{% endfor %}
+  {% if history.previous or history.next %}
+  <nav class="actionform" aria-label="Review history">
+    {% if history.previous %}<a class="btn secondary" href="{{history.previous}}">{{icon('chevron-left')}} Newer</a>{% endif %}
+    <small>Page {{history.page}}</small>
+    {% if history.next %}<a class="btn secondary" href="{{history.next}}">Older {{icon('chevron-right')}}</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endif %}
 </div>
 <div class="stack">
 <section class="panel"><div class="panelhead"><h2>{{'Your approved hours' if service_page else 'How excuses affect roll'}}</h2></div>
-<div class="bodycopy">{% if service_page %}<strong>{{'%g'|format(approved_minutes / 60)}} hours</strong><p>The Social Service officer reviews each entry.</p>{% else %}<p>Send a written excuse to the Secretary at least 24 hours before the event. The brotherhood retreat and signature philanthropy event require one week’s notice. <small>Article V §1.2.2</small></p><p>The Judicial Committee approves absences. When the Secretary records an approval, an absent or unmarked entry changes to Excused. Present and Late marks stay on the roll.</p>{% endif %}</div></section>
+<div class="bodycopy">{% if service_page %}<strong>{{hours(approved_minutes)}} hours</strong> · All semesters<p>The Social Service officer reviews each entry.</p>{% else %}<p>Send a written excuse to the Secretary at least 24 hours before the event. The brotherhood retreat and signature philanthropy event require one week’s notice. <small>Article V §1.2.2</small></p><p>The Judicial Committee approves absences. When the Secretary records an approval, an absent or unmarked entry changes to Excused. Present and Late marks stay on the roll.</p>{% endif %}</div></section>
 <section class="panel"><div class="panelhead"><h2>{{'Your service entries' if service_page else 'Your excuse requests'}}</h2></div>
 {% for r in mine %}{{entry(r)}}{% else %}<p class="bodycopy">You have no {{'service entries' if service_page else 'excuse requests'}} yet.</p>{% endfor %}</section>
 </div></div>

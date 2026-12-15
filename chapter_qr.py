@@ -102,7 +102,26 @@ def register_qr(app, db, people):
             if g.role == "Secretary"
             else ()
         )
-        return show("guide", events=events)
+        active = (
+            db()
+            .execute(
+                """select e.id,e.title,e.starts,w.closes_at,m.value as mark
+               from qr_windows w join events e on e.id=w.event
+               left join marks m on m.event=e.id and m.person=%s
+               where w.closes_at>%s and e.cancelled_at is null
+                 and (%s or e.attendance_category is null
+                   or e.attendance_category not in ('committee','executive','elections')
+                   or exists(select 1 from event_required r where r.event=e.id and r.person=%s))
+               order by w.closes_at,e.id""",
+                (g.person, now_utc().isoformat(), g.role == "Secretary", g.person),
+            )
+            .fetchall()
+        )
+        for row in active:
+            row["expires"] = datetime.fromisoformat(row["closes_at"]).astimezone(
+                EASTERN
+            )
+        return show("guide", events=events, active_checkins=active)
 
     def recorded_arrivals(event):
         return (

@@ -12,7 +12,7 @@
       {% set retry = error and request.form.get('kind')==kind %}
       <details class="panel editor" {% if retry %}open{% endif %}>
         <summary>{{icon('clipboard-list')}}{{label}}{{icon('chevron-down')}}</summary>
-        <form action="{{url_for('publications')}}" method="post">
+        <form action="{{url_for('publications')}}" method="post" class="publication-editor">
           {{token()}}
           <input type="hidden" name="kind" value="{{kind}}">
           <input type="hidden" name="form_key" value="{{form_keys[kind]}}">
@@ -29,7 +29,13 @@
             <label>Location<input name="place" maxlength="120" value="{{request.form.get('place','') if retry else ''}}" required></label>
           {% endif %}
           <label>{{'Event description' if kind=='event' else 'Newsletter text'}}<textarea name="body" rows="5" maxlength="3000" required>{{request.form.get('body','') if retry else ''}}</textarea></label>
-          <label class="community-check"><input type="checkbox" name="confirmed" value="yes" {% if retry and request.form.get('confirmed')=='yes' %}checked{% endif %} required>I confirm this content is approved for the selected audience.</label>
+          <section class="publication-preview" hidden aria-label="Publication preview">
+            <small class="community-meta" data-audience></small>
+            <h3 data-title></h3>
+            {% if kind=='event' %}<p class="community-meta" data-place></p>{% endif %}
+            <p class="community-description" data-body></p>
+          </section>
+          <label class="community-check"><input type="checkbox" name="confirmed" value="yes" required>I confirm this content is approved for the selected audience.</label>
           <button class="btn primary">{{button}}</button>
         </form>
       </details>
@@ -39,10 +45,35 @@
       {% for item in items %}
         <article class="bodycopy community-published-item">
           <h3>{{item.title}}</h3>
-          <p class="community-meta">{{audiences[item.audience]}} · {{'Calendar event' if item.kind=='event' else 'Newsletter'}}{% if item.kind=='event' %} · {{item.starts|date('%b %-d, %Y · %-I:%M %p')}} ET · {{item.going}} alumni going{% endif %}</p>
-          <form action="{{url_for('remove_publication',kind=item.kind,item=item.id)}}" method="post">
-            {{token()}}<button class="btn secondary" aria-label="Withdraw {{item.title}}">Withdraw publication</button>
-          </form>
+          <p class="community-meta">{{audiences[item.audience]}} · {{item.starts|date('%b %-d, %Y · %-I:%M %p') ~ ' ET' if item.kind=='event' else 'Newsletter'}}<br>Published {{item.published_at|date('%b %-d, %Y')}} by {{people[item.author][0]}}</p>
+          {% if item.audience=='public' %}
+            {% set public_path=url_for('public_site',month=item.starts[:7],_anchor='event-'~item.id) if item.kind=='event' else url_for('public_site',_anchor='newsletter-'~item.id) %}
+            <div class="access-actions">
+              <a href="{{public_path}}" class="textlink">View on public site {{icon('arrow-up-right')}}</a>
+              {% if not g.tryout %}
+              <button type="button" class="btn secondary" data-public-link="{{config.HUB_ORIGIN}}{{public_path}}">Copy public link</button>
+              <span role="status"></span>
+              <input type="text" aria-label="Public link for {{item.title}}" readonly hidden>
+              {% endif %}
+            </div>
+          {% endif %}
+          {% if item.kind=='event' %}
+          {% set responses=replies.get(item.id,{}) %}
+          <details class="editor community-replies">
+            <summary>Alumni RSVPs · {{responses.get('Going',[])|length}} going · {{responses.get('Maybe',[])|length}} maybe {{icon('chevron-down')}}</summary>
+            {% for reply in ['Going', 'Maybe', 'Not going'] if responses.get(reply) %}
+            <p><strong>{{reply}}</strong> · {{responses[reply]|join(', ')}}</p>
+            {% else %}<p class="hint">No alumni have responded yet.</p>{% endfor %}
+          </details>
+          {% endif %}
+          <details class="editor community-replies">
+            <summary>Withdraw publication {{icon('chevron-down')}}</summary>
+            <form action="{{url_for('remove_publication',kind=item.kind,item=item.id)}}" method="post">
+              {{token()}}
+              <p>Remove “{{item.title}}” from {{'the public site and alumni events' if item.audience=='public' and item.kind=='event' else 'the public site' if item.audience=='public' else 'the alumni workspace'}}?</p>
+              <button class="btn secondary" aria-label="Confirm withdrawal of {{item.title}}">Confirm withdrawal</button>
+            </form>
+          </details>
         </article>
       {% else %}<p class="empty">No published items.</p>{% endfor %}
     </section>
@@ -56,4 +87,44 @@
     </section>
   </div>
 </div>
+<script nonce="{{g.script_nonce}}">
+  for (const form of document.querySelectorAll(".publication-editor")) {
+    const fields = form.elements;
+    const preview = form.querySelector(".publication-preview");
+    function refresh() {
+      const audience = fields.audience.selectedOptions[0];
+      preview.hidden = !fields.title.value.trim() && !fields.body.value.trim();
+      preview.querySelector("[data-audience]").textContent = "Preview · " + audience.textContent;
+      preview.querySelector("[data-title]").textContent = fields.title.value.trim();
+      preview.querySelector("[data-body]").textContent = fields.body.value.trim();
+      if (fields.starts) {
+        const time = fields.starts.valueAsNumber;
+        const stamp = Number.isFinite(time) ? new Date(time).toLocaleString("en-US", {
+          dateStyle:"medium",timeStyle:"short",timeZone:"UTC"
+        }) + " ET" : "";
+        preview.querySelector("[data-place]").textContent = [stamp, fields.place.value.trim()].filter(Boolean).join(" · ");
+      }
+    }
+    form.addEventListener("input", e => {
+      if (e.target !== fields.confirmed) fields.confirmed.checked = false;
+      refresh();
+    });
+    refresh();
+  }
+  for (const button of document.querySelectorAll("[data-public-link]")) {
+    button.addEventListener("click", async () => {
+      const status = button.nextElementSibling;
+      try {
+        await navigator.clipboard.writeText(button.dataset.publicLink);
+        status.textContent="Link copied";
+      } catch {
+        const field = status.nextElementSibling;
+        field.value = button.dataset.publicLink;
+        field.hidden = false;
+        field.select();
+        status.textContent="Select Copy on your device.";
+      }
+    });
+  }
+</script>
 {% endblock %}

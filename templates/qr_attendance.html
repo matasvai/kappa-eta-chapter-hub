@@ -23,14 +23,24 @@
 </div>
 {% if view=='guide' %}
 <div class="stack">
-  {% if g.tryout and g.role!='Secretary' %}
+  {% if active_checkins %}
+  <section class="panel changes-panel">
+    <div class="panelhead"><h2>Check-in open now</h2>{{icon('qr-code')}}</div>
+    {% for event in active_checkins %}
+    <a class="taskrow" href="{{url_for('qr_secretary' if g.role=='Secretary' else 'qr_member',event=event.id)}}">
+      {{icon('calendar-check')}}<span><strong>{{event.title}}</strong>
+      <small>{{'Manage arrivals' if g.role=='Secretary' else event.mark or 'Enter the room code'}} · Closes at {{event.expires.strftime('%-I:%M %p %Z')}}</small></span>{{icon('arrow-right')}}
+    </a>
+    {% endfor %}
+  </section>
+  {% elif g.tryout and g.role!='Secretary' %}
   <a class="taskrow panel" href="/practice-check-in">{{icon('qr-code')}}<span><strong>Try a sample check-in</strong><small>Open a practice code and confirm your attendance in this tab.</small></span>{{icon('arrow-right')}}</a>
   {% endif %}
   <div class="qr-columns">
     <section class="panel">
       <div class="panelhead"><h2>Secretary</h2>{{icon('clipboard-list')}}</div>
       <div class="bodycopy"><ol class="qr-steps">
-        <li>Open check-in at the meeting and display its code in the room.</li>
+        <li>Open check-in at the meeting. Choose <strong>Display in room</strong> to show the code without the roster.</li>
         <li>Watch new arrivals appear below the code. Close or rotate the code when needed. Each code expires after 10 minutes.</li>
         <li>Use the attendance roster to review marks and make corrections.</li>
       </ol></div>
@@ -68,6 +78,8 @@
       {% elif active %}
         <div id="live-code">
           <img class="qr-image" src="{{image}}" alt="Scan to open member check-in for {{meeting.title}}" width="272" height="272">
+          <button type="button" class="btn primary" id="display-code" aria-haspopup="dialog">{{icon('qr-code')}} Display in room</button>
+          <p class="hint">Shows the code, time left and arrival count. Member names stay off the display.</p>
           <p>{{'Choose Try as member to check in here. Scanning on another device starts a separate test.' if g.tryout else 'Members can scan or enter this code from the event page.'}}</p>
           <p><strong class="qr-manual">{{code}}</strong></p>
           <p>Expires at <time datetime="{{expiry.isoformat()}}">{{expiry.strftime('%-I:%M:%S %p %Z')}}</time></p>
@@ -101,25 +113,83 @@
   </section>
 </div>
 {% if active %}
+<dialog id="projection" aria-labelledby="room-title">
+  <div class="projection-header">
+    <strong>{{icon('qr-code')}} {{'Sample check-in' if g.tryout else 'Kappa Eta · Check-in'}}</strong>
+    <button id="exit-room" class="btn secondary" type="button" autofocus>Exit display {{icon('x')}}</button>
+  </div>
+  <div class="projection-content">
+    <img id="room-code" alt="QR check-in for {{meeting.title}}" width="540" height="540">
+    <div>
+      <h2 id="room-title">{{meeting.title}}</h2>
+      <div id="room-open">
+        <p>{{'Scan to start a separate practice session on your phone.' if g.tryout else 'Scan with your camera, sign in and confirm attendance.'}}</p>
+        {% if not g.tryout %}<strong class="projection-key">{{code}}</strong>{% endif %}
+        <p class="room-metrics"><span><b id="minutes-left"></b> left</span><span>QR arrivals <b id="room-arrivals">{{arrivals|length}}</b></span></p>
+        <small id="room-network" role="status"></small>
+      </div>
+      <p id="room-closed" role="status" hidden>This code is no longer active.</p>
+    </div>
+  </div>
+</dialog>
 <script nonce="{{g.script_nonce}}">
   const expiration = Date.parse({{expiry.isoformat()|tojson}});
+  const display = document.getElementById("projection");
+  const roomCode = document.getElementById("room-code");
+  const network = document.getElementById("room-network");
+  let reloadAfterDisplay = false;
+  let timer;
+  function updateClock(){
+    const left = Math.ceil((expiration - Date.now()) / 1000);
+    if (left <= 0) { endDisplay(); return; }
+    document.getElementById("minutes-left").textContent =
+      Math.floor(left / 60) + ":" + String(left % 60).padStart(2,"0");
+  }
+  function endDisplay() {
+    clearInterval(timer);
+    roomCode.hidden = true;
+    document.getElementById("room-open").hidden = true;
+    document.getElementById("room-closed").hidden = false;
+    if (display.open) reloadAfterDisplay = true;
+  }
+  document.getElementById("display-code").addEventListener("click", () => {
+    roomCode.src = document.querySelector("#live-code img").src;
+    display.showModal();
+    timer = setInterval(updateClock, 1000);
+    updateClock();
+  });
+  document.getElementById("exit-room").addEventListener("click", () => display.close());
+  display.addEventListener("close", () => {
+    clearInterval(timer);
+    {% if not g.tryout %}if (reloadAfterDisplay) location.reload();{% endif %}
+  });
   {% if not g.tryout %}
+  // Do not reveal the roster on the projector when another device closes
+  // check-in, rotates the code or revokes chapter access.
+  function refreshWindow() {
+    clearInterval(watch);
+    if (display.open) endDisplay();
+    else location.reload();
+  }
   const watch = window.setInterval(async () => {
     if (Date.now() >= expiration) { clearInterval(watch); return; }
     if (document.hidden || watchPending) return;
     watchPending = true;
     try {
       const result = await fetch(window.location.pathname + '/arrivals', {cache:'no-store'});
-      if (result.redirected || !result.ok) { clearInterval(watch); location.reload(); return; }
+      if (result.redirected || !result.ok) { refreshWindow(); return; }
       const roll = await result.json();
-      if (roll.expiry !== expiration) { clearInterval(watch); location.reload(); return; }
+      if (roll.expiry !== expiration) { refreshWindow(); return; }
       if (roll.version !== latest) {
         document.getElementById('arrival-list').innerHTML = roll.html;
         document.querySelector('#arrival-panel .status').lastChild.textContent = roll.total + ' checked in';
+        document.getElementById("room-arrivals").textContent = roll.total;
         latest = roll.version;
       }
+      network.textContent = "";
       document.getElementById('watch-status').textContent = 'Updating every 8 seconds';
     } catch {
+      network.textContent = "Reconnecting…";
       document.getElementById('watch-status').textContent = 'Reconnecting to the roster…';
     } finally { watchPending = false; }
   },8000);
@@ -128,6 +198,7 @@
   {% endif %}
   const hideExpiredQR = () => {
     if (Date.now() < expiration) return;
+    endDisplay();
     const status = document.getElementById('watch-status');
     if (status) status.textContent = 'Check-in closed';
     document.getElementById('live-code').hidden = true;

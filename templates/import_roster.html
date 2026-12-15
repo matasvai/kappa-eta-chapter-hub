@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% from 'components.html' import token, icon, status with context %}
+{% block title %}Invite a roster{% endblock %}
+{% block content %}
+<a class="back" href="/settings/access">{{icon('chevron-left')}}Chapter access</a>
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Administration</div><h1>Invite a roster</h1></div></div>
+{% if error %}<p class="gate-alert" role="alert">{{error}}</p>{% endif %}
+{% if links %}
+<section class="panel">
+  <div class="panelhead"><h2>{{links|length}} private {{'link' if links|length==1 else 'links'}} ready</h2><a class="btn secondary" href="/settings/access">Done</a></div>
+  <div class="bodycopy"><strong>Give each person only their own link.</strong>
+    <p>These links appear once, work for the listed email, and expire in seven days. No email was sent. You can create a replacement from Chapter access.</p>
+  </div>
+  {% for name,email,link in links %}
+  <article class="bodycopy invite-row">
+    <div><strong>{{name}}</strong><small>{{email}} · {{role_choice}}</small></div>
+    <button type="button" class="btn secondary" data-copy="invite-{{loop.index}}">Copy link</button>
+    <input id="invite-{{loop.index}}" type="text" aria-label="Invitation for {{email}}" value="{{link}}" readonly autocomplete="off" hidden>
+    <span role="status"></span>
+  </article>
+  {% endfor %}
+</section>
+<script nonce="{{g.script_nonce}}">
+  for (const button of document.querySelectorAll('[data-copy]')) {
+    button.addEventListener("click", async () => {
+      const field=document.getElementById(button.dataset.copy);
+      const message=button.parentElement.querySelector("[role=status]");
+      try {await navigator.clipboard.writeText(field.value); message.textContent="Copied";}
+      catch {field.hidden=false;field.select();message.textContent="Select Copy on your device.";}
+    });
+  }
+</script>
+{% elif preview %}
+<section class="panel">
+  <div class="panelhead"><h2>Review {{role_choice|lower}} invitations</h2><small>{{total}} new · {{skipped|length}} already on file</small></div>
+  {% for name,email in preview %}
+  <article class="bodycopy invite-row">
+    <div><strong>{{name}}</strong><small>{{email}}</small></div>
+    {{status('Skip existing' if email in skipped else role_choice,email not in skipped)}}
+  </article>
+  {% endfor %}
+  <form class="bodycopy" method="post">{{token()}}
+    <input type="hidden" name="role" value="{{role_choice}}">
+    <input type="hidden" name="approval" value="{{approval}}">
+    <textarea name="roster" hidden>{{roster}}</textarea>
+    <p>Existing accounts keep their current roles and links. You’ll receive a separate private link for each new person.</p>
+    <div class="access-actions">
+      {% if total %}<button class="btn primary" name="action" value="confirm">Create {{total}} {{'invitation' if total==1 else 'invitations'}}</button>{% endif %}
+      <button class="btn secondary" name="action" value="back">Edit roster</button>
+    </div>
+  </form>
+</section>
+{% else %}
+<div class="columns">
+  <section class="panel">
+    <div class="panelhead"><h2>Add people</h2><small>Up to {{limit}} at a time</small></div>
+    <form class="bodycopy" method="post">
+      {{token()}}
+      <label>Role for this list<select name="role">{% for item in audiences %}<option {{'selected' if role_choice==item}}>{{item}}</option>{% endfor %}</select></label>
+      <label>Names and email addresses<textarea rows="9" name="roster" required spellcheck="false" autocomplete="off" placeholder="Name,Email&#10;Riley Example,riley@example.edu">{{roster}}</textarea></label>
+      <label>Or load a CSV file<input type="file" accept=".csv,text/csv,.tsv,text/tab-separated-values" id="roster-file"></label>
+      <p class="hint" role="status" id="file-status"></p>
+      <button class="btn primary" name="action" value="preview">Review invitations {{icon('arrow-right')}}</button>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panelhead"><h2>From a spreadsheet</h2></div>
+    <div class="bodycopy">
+      <p>Copy two columns, full name followed by email. Paste them here or choose a CSV file. A header row is optional.</p>
+      <p>Import members and alumni separately. Use Chapter access to assign officer roles individually.</p>
+      <p class="hint">You can check the names and emails before any accounts are created.</p>
+    </div>
+  </section>
+</div>
+<script nonce="{{g.script_nonce}}">
+const field=document.querySelector('textarea[name=roster]');
+document.querySelector('#roster-file').addEventListener('change',async event=>{
+  const file=event.target.files[0];
+  if(!file) return;
+  const status=document.querySelector('#file-status');
+  if(file.size>30000){status.textContent="Choose a list under 30 KB.";return;}
+  try {field.value=await file.text();status.textContent="List loaded. Review the names above.";}
+  catch {status.textContent="Unable to load the file. Paste both columns instead.";}
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,6 +1,6 @@
 """Download only event details. Never include the roster or attendance marks."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from flask import Response, abort, flash, g, redirect, request, url_for
@@ -48,10 +48,17 @@ def calendar_file(rows, filename, *, public=False, reminder=0):
     label = "Public Calendar" if public else "Chapter Hub Beta"
     prefix = "public-event" if public else "meeting"
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:-//Kappa Eta//{label}//EN"]
-    now = datetime.now(UTC)
+    lines.append(f"X-WR-CALNAME:Kappa Eta {label}")
     for row in rows:
         event_time = datetime.fromisoformat(row["starts"]).replace(tzinfo=EASTERN)
-        modified = datetime.fromisoformat(row["published_at"]) if public else now
+        changed = (
+            row["published_at"]
+            if public
+            else row.get("updated_at") or row.get("cancelled_at")
+        )
+        modified = datetime.fromisoformat(changed) if changed else event_time
+        if not modified.tzinfo:
+            modified = modified.replace(tzinfo=EASTERN)
         lines.extend(
             [
                 "BEGIN:VEVENT",
@@ -64,9 +71,20 @@ def calendar_file(rows, filename, *, public=False, reminder=0):
         )
         if public:
             lines.append(f"DESCRIPTION:{escape(row['body'])}")
-        elif row["cancelled_at"]:
-            lines.extend(["STATUS:CANCELLED", "SEQUENCE:1"])
-        elif reminder:
+        else:
+            end = event_time.astimezone(UTC) + timedelta(
+                minutes=row["duration_minutes"]
+            )
+            lines.extend(
+                [
+                    f"DTEND:{stamp(end)}",
+                    f"LAST-MODIFIED:{stamp(modified)}",
+                    f"SEQUENCE:{row['revision']}",
+                    "CLASS:PRIVATE",
+                    "STATUS:CANCELLED" if row["cancelled_at"] else "STATUS:CONFIRMED",
+                ]
+            )
+        if not public and reminder and not row["cancelled_at"]:
             trigger = {1440: "P1D", 60: "PT1H"}.get(reminder, f"PT{reminder}M")
             lines.extend(
                 [
@@ -86,6 +104,18 @@ def calendar_file(rows, filename, *, public=False, reminder=0):
     )
 
 
+def member_calendar(con, person, since, *, include_cancelled=False):
+    """Project a subscription down to the time and place of the member's events."""
+    return con.execute(
+        """select id,title,place,starts,duration_minutes,revision,updated_at,cancelled_at
+           from events e where e.starts>=%s and (e.cancelled_at is null or %s)
+           and (e.attendance_category is null or e.attendance_category not in ('executive','committee','elections')
+             or exists(select 1 from event_required r where r.event=e.id and r.person=%s))
+           order by e.starts,e.id""",
+        (since, include_cancelled, person),
+    ).fetchall()
+
+
 def register_calendar(app, db):
     app.jinja_env.globals["reminders"] = REMINDERS
 
@@ -98,14 +128,8 @@ def register_calendar(app, db):
 
     @app.get("/calendar.ics")
     def upcoming_download():
-        rows = (
-            db()
-            .execute(
-                """select id,title,place,starts,cancelled_at from events
-            where cancelled_at is null and starts>=%s order by starts,id""",
-                (datetime.now(EASTERN).strftime("%Y-%m-%dT%H:%M"),),
-            )
-            .fetchall()
+        rows = member_calendar(
+            db(), g.person, datetime.now(EASTERN).strftime("%Y-%m-%dT%H:%M")
         )
         if not rows:
             flash("No upcoming meetings to add yet.")
@@ -120,5 +144,7 @@ def register_calendar(app, db):
         db().execute(
             "update accounts set reminder_minutes=%s where id=%s", (minutes, g.person)
         )
-        flash("Reminder preference saved for future calendar downloads.")
+        flash(
+            "Event reminders updated. Reimport any previously downloaded files to use this setting."
+        )
         return redirect(url_for("settings", _anchor="reminders"))

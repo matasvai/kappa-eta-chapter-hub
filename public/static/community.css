@@ -243,3 +243,23 @@
     gap: 10px;
   }
 }
+
+.community-published-item + .community-published-item {
+  border-top: 1px solid var(--ts-border);
+}
+
+.community-published-item .access-actions { margin: 12px 0; }
+.community-replies { border-top: 1px solid var(--ts-border); margin-top: 12px; }
+.community-replies.editor summary, .community-replies.editor form { padding: 10px 0; }
+.community-replies.editor summary { min-height: 44px; font-size: 14px; }
+.publication-preview {
+  padding: 18px;
+  border: 1px solid var(--ts-border);
+  border-left: 3px solid var(--ts-accent);
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+  background: var(--surface2);
+}
+.publication-preview h3 { margin: 6px 0; }
+.community-public article { overflow-wrap: anywhere; scroll-margin-top: 16px; }
+.community-public article:target { outline: 2px solid var(--ts-accent); outline-offset: -2px; }

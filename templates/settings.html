@@ -32,8 +32,21 @@
     <div class="panelhead"><h2>Account &amp; chapter tools</h2></div>
     {% if g.admin %}
     <a class="taskrow" href="/settings/access">{{ icon('users') }}<span><strong>Chapter access</strong><small>Invite members and alumni, update roles, or pause an account</small></span>{{icon('arrow-right')}}</a>
+    <a class="taskrow" href="/budget#moneyminder-link">{{icon('arrow-up-right')}}<span><strong>MoneyMinder link</strong><small>Set or remove the chapter’s reimbursement link</small></span>{{icon('arrow-right')}}</a>
     {% endif %}
-    {% if not g.tryout %}<details class="editor" id="password">
+    {% if role!='Alumni' %}
+    <a class="taskrow" href="/directory#profile">{{icon('users')}}<span><strong>My directory entry</strong><small>Manage what other chapter members can see</small></span>{{icon('arrow-right')}}</a>
+    {% endif %}
+    {% if not g.tryout %}
+    <details class="editor" id="home-screen">
+      <summary>{{ icon('layout-dashboard') }}Add to your home screen{{ icon('chevron-down') }}</summary>
+      <div class="bodycopy">
+        <p><strong>iPhone</strong> · In Safari, tap Share and choose Add to Home Screen. Keep Open as Web App on if shown, then tap Add.</p>
+        <p><strong>Android</strong> · In Chrome, open the menu and choose Install or Add to Home screen.</p>
+        <p class="hint">Chapter Hub needs an internet connection. You may need to sign in again after adding it.</p>
+      </div>
+    </details>
+    <details class="editor" id="password">
       <summary>{{icon('sliders-horizontal')}}Change password{{icon('chevron-down')}}</summary>
       <form method="post" action="/settings/password">
         {{token()}}
@@ -42,9 +55,20 @@
         <label>New password<input type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="256"><small>Use at least 12 characters.</small></label>
         <label>Confirm new password<input type="password" name="confirm" autocomplete="new-password" required minlength="12" maxlength="256"></label>
         <button class="btn primary">Update password</button>
-        <p>Changing your password signs you out on other devices.</p>
+        <p>Changing your password signs you out on other devices and revokes private calendar links.</p>
       </form>
-    </details>{% endif %}
+    </details>
+    {% if other_sessions %}
+    <details class="editor" id="other-sessions">
+      <summary>{{icon('users')}}Other sign-ins · {{other_sessions}}{{icon('chevron-down')}}</summary>
+      <form method="post" action="/settings/sessions">
+        {{token()}}
+        <p>Used a shared computer or lost a device? Sign out everywhere else and keep this browser signed in.</p>
+        <button type="submit" class="btn secondary" name="action" value="end-others">Sign out of other sessions</button>
+      </form>
+    </details>
+    {% endif %}
+    {% endif %}
     {% if role not in ('Alumni', 'Member') or has_handoffs %}
     <a class="taskrow" href="/handoffs">{{ icon('clipboard-list') }}<span><strong>Term handoffs</strong><small>Send or acknowledge an officer transition packet</small></span>{{ icon('arrow-right') }}</a>
     {% endif %}
@@ -53,6 +77,9 @@
   {% if g.role!='Alumni' %}
   <section class="panel" id="reminders">
     <div class="panelhead"><h2>Calendar reminders</h2>{{icon('calendar-days')}}</div>
+    {% if not g.tryout %}
+    <a class="taskrow" href="/settings/calendar">{{icon('calendar-plus')}}<span><strong>Private calendar subscription</strong><small>Connect your calendar app or revoke a link</small></span>{{icon('arrow-right')}}</a>
+    {% endif %}
     <form class="bodycopy" action="/settings/reminders" method="post">
       {{token()}}
       <label>Alert before an event
@@ -62,7 +89,7 @@
         <button class="btn primary">Save reminder</button>
         <a class="btn secondary" href="/calendar.ics">Download upcoming events</a>
       </div>
-      <p class="access-note">Save your preference, then import the file into your calendar app. Alerts depend on your app’s notification settings. The file is a snapshot. Later changes require a new download.</p>
+      <p class="access-note">This sets your Inbox reminder and the alert in your calendar file. Your calendar app controls notifications. Downloads are snapshots. Import a new file to pick up changes.</p>
       <p class="access-note">Email and text delivery are not connected.</p>
     </form>
   </section>

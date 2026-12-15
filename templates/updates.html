@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token with context %}
+{% block content %}
+<div class="titlebar wrap">
+  <div><div class="eyebrow"><i class="rule"></i>Last 30 days</div><h1>Inbox</h1></div>
+  {% if unread_count %}
+  <form method="post" action="/updates">
+    {{token()}}
+    {% for row in rows if not row.read %}<input type="hidden" name="notice" value="{{row.key}}">{% endfor %}
+    <input type="hidden" name="view" value="{{'unread' if unread else 'all'}}">
+    <button class="btn secondary" name="action" value="all">{{icon('check')}}Mark all as read</button>
+  </form>
+  {% endif %}
+</div>
+<section class="panel">
+  <nav class="filter-row" aria-label="Filter inbox">
+    <a href="/updates" {% if not unread %}aria-current="page"{% endif %}>All updates</a>
+    <a href="/updates?view=unread" {% if unread %}aria-current="page"{% endif %}>Unread ({{unread_count}})</a>
+  </nav>
+  {% for row in rows %}
+  <form method="post" action="/updates" class="inbox-row{{' is-new' if not row.read else ''}}">
+    {{token()}}
+    <input type="hidden" name="notice" value="{{row.key}}">
+    <input type="hidden" name="view" value="{{'unread' if unread else 'all'}}">
+    <button type="submit" name="action" value="open" class="inbox-open">
+      <span class="inbox-symbol">{{icon(row.icon)}}</span>
+      <span class="inbox-content"><small>{{row.label}}</small><strong>{{row.title}}</strong>
+        <time datetime="{{row.stamp.isoformat()}}">{{row.stamp.strftime('%b %-d · %-I:%M %p')}} ET</time>
+      </span>
+      {{icon('chevron-right')}}
+    </button>
+    <button type="submit" name="action" value="{{'unread' if row.read else 'read'}}" class="read-state" aria-label="{{'Mark unread' if row.read else 'Mark read'}} · {{row.title}}">
+      {{'Mark unread' if row.read else 'Mark read'}}
+    </button>
+  </form>
+  {% else %}
+  <div class="empty"><strong>{{'You’re all caught up' if unread else 'No updates yet'}}</strong>
+    {% if unread %}<p>Read updates are still available in your inbox.</p><a class="textlink" href="/updates">All updates {{icon('arrow-right')}}</a>
+    {% else %}<p>Event changes, chapter notices, attendance marks and decisions will appear here.</p>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+<p class="hint">Showing up to 150 recent updates. Opening a message marks it as read. <a class="textlink" href="/settings#reminders">Manage event reminders {{icon('arrow-right')}}</a></p>
+{% endblock %}

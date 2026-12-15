@@ -291,7 +291,7 @@
         result = await call({request:{person,method:"GET",path:pathOf(route),body:""}});
       }
       if (ticket !== navigation) return;
-      if (["text/calendar","application/pdf"].includes(result.type)) {
+      if (["text/calendar","application/pdf","text/csv"].includes(result.type)) {
         download(result);
       } else if (result.type === "text/html" && result.body) {
         show(result.body,route,mode);

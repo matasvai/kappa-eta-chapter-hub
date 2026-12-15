@@ -25,11 +25,63 @@
   </label>
   <fieldset class="attendance-roster">
     <legend>Required members</legend>
-    <p>Select the committee members, officers and appointees, or eligible voters required at this event.</p>
-    {% for id,(name,role) in people.items() %}
-    <label><input type="checkbox" name="required_people" value="{{id}}" {% if id in required %}checked{% endif %}> {{name}} · {{role}}</label>
-    {% endfor %}
+    <p class="hint">Only the selected members are required for this event.</p>
+    <div class="assignment-tools" hidden>
+      <label>Find a name or role<input type="search" autocomplete="off" placeholder="Search the roster"></label>
+      <small role="status"></small>
+      <div class="access-actions">
+        <button type="button" class="btn secondary" data-mark="yes">Select shown</button>
+        <button type="button" class="btn secondary" data-mark="no">Clear shown</button>
+      </div>
+    </div>
+    <div class="assignment-choices">
+      {% for id,(name,role) in people.items() %}
+      <label class="check-line"><input type="checkbox" name="required_people" value="{{id}}" {% if id in required %}checked{% endif %}>{{name}} · {{role}}</label>
+      {% endfor %}
+    </div>
   </fieldset>
+  <script nonce="{{g.script_nonce}}">
+    (() => {
+      const list = document.currentScript.previousElementSibling;
+      const tools = list.querySelector('.assignment-tools');
+      const query = tools.querySelector('input');
+      const category = list.form.elements.attendance_category;
+      const members = Array.from(list.querySelectorAll('input[name=required_people]'));
+      const buttons = tools.querySelectorAll('button');
+      function filterRoster() {
+        const value = query.value.trim().toLocaleLowerCase();
+        let shown=0, selected=0, checked=0;
+        for (const input of members) {
+          const row = input.parentElement;
+          row.hidden = !row.textContent.toLocaleLowerCase().includes(value);
+          if (input.checked) selected++;
+          if (!row.hidden) {
+            shown++;
+            if(input.checked) checked++;
+          }
+        }
+        tools.querySelector('[role=status]').textContent = selected + " selected · " + shown + " shown";
+        buttons[0].disabled = checked === shown;
+        buttons[1].disabled = !checked;
+        const required = category.selectedOptions[0]?.hasAttribute('data-needs-roster');
+        query.setCustomValidity(required && !selected ? "Select at least one required member." : "");
+      }
+      query.addEventListener('input',filterRoster);
+      query.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});
+      list.addEventListener('change',filterRoster);
+      category.addEventListener('change',filterRoster);
+      for (const button of buttons) {
+        button.addEventListener('click',() => {
+          for (const input of members) {
+            if (!input.parentElement.hidden) input.checked = button.dataset.mark === 'yes';
+          }
+          filterRoster();
+        });
+      }
+      tools.hidden = false;
+      filterRoster();
+    })();
+  </script>
 </div>
 {% endmacro %}
 
@@ -38,8 +90,9 @@
 <details class="panel editor">
   <summary>Attendance classification {{icon('chevron-down')}}</summary>
   <form method="post" action="{{url_for('classify_meeting',event=event.id)}}">
-    {{token()}}
+    {{token()}}<input type="hidden" name="revision" value="{{event.revision}}">
     {{classification_fields(people, event, required)}}
+    <label>Reason for this change<input name="reason" required maxlength="200"><small>Members will see this reason. Changing a category or roster can affect attendance warnings.</small></label>
     <button class="btn secondary">Save classification</button>
   </form>
 </details>

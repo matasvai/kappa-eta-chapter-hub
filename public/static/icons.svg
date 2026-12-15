@@ -89,4 +89,4 @@
   <path d="M3 7h7m4 0h7M3 17h11m4 0h3M10 4v6m4 4v6"/>
 </symbol><symbol id="qr-code" viewBox="0 0 24 24">
   <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 15v2m-6 4h2m4-2v2"/>
-</symbol></svg>
+</symbol><symbol id="bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7ZM10 20h4M12 2v1"/></symbol></svg>

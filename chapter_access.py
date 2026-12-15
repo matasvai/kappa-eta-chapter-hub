@@ -26,8 +26,16 @@ ROLES = (
     "Alumni",
 )
 PUBLIC = {"login", "activate", "public_site", "public_calendar_download", "static"}
-ALUMNI = PUBLIC | {"alumni_workspace", "settings", "sign_out", "change_password"}
-QR_RETURN = re.compile(r"(?:/qr-attendance|/meeting/[0-9]+/qr-check-in)\Z")
+ALUMNI = PUBLIC | {
+    "alumni_workspace",
+    "settings",
+    "sign_out",
+    "change_password",
+    "end_other_sessions",
+}
+LOGIN_RETURN = re.compile(
+    r"(?:/calendar|/updates|/qr-attendance|/meeting/[0-9]{1,9}(?:/qr-check-in)?)\Z"
+)
 PASSWORDS = PasswordHasher(time_cost=3, memory_cost=32768, parallelism=1)
 DUMMY_HASH = PASSWORDS.hash(secrets.token_urlsafe(36))
 SESSION_LIFE = timedelta(days=7)
@@ -49,7 +57,11 @@ def digest(token):
 
 
 def valid_email(value):
-    return len(value) <= 254 and re.fullmatch(r"[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+", value)
+    return (
+        value.isprintable()
+        and len(value) <= 254
+        and re.fullmatch(r"[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+", value)
+    )
 
 
 def matches(encoded, password):
@@ -173,7 +185,7 @@ def register_access(app):
         g.admin = False
         g.accounts, g.people, g.officers = {}, Directory(), Directory()
         # The tryout is a public shell. Never resolve a live identity for it.
-        if endpoint in (None, "static", "health", "tryout"):
+        if endpoint in (None, "static", "health", "tryout", "subscription_feed"):
             return
         if not os.getenv("HUB_DATABASE_URL"):
             if endpoint in ("home", "login") and request.method == "GET":
@@ -228,7 +240,7 @@ def register_access(app):
                 session.pop("sid", None)
         if not g.person and endpoint not in PUBLIC:
             destination = request.full_path.rstrip("?")
-            if QR_RETURN.fullmatch(destination):
+            if LOGIN_RETURN.fullmatch(destination):
                 return redirect(url_for("login", next=destination))
             return redirect(url_for("login"))
         if g.role == "Alumni" and endpoint not in ALUMNI:
@@ -281,7 +293,7 @@ def register_access(app):
     @app.route("/login", methods=["GET", "POST"])
     def login():
         next_path = request.values.get("next", "")
-        if not QR_RETURN.fullmatch(next_path):
+        if not LOGIN_RETURN.fullmatch(next_path):
             next_path = ""
         if g.person:
             return redirect(next_path or url_for("home"))
@@ -378,6 +390,7 @@ def register_access(app):
                 return issue(invalid)
         con.execute("delete from access_links where digest=%s", (digest(token),))
         con.execute("delete from sessions where person=%s", (account["id"],))
+        con.execute("delete from calendar_feeds where person=%s", (account["id"],))
         history(
             account["id"],
             "Password reset" if purpose == "reset" else "Account activated",
@@ -392,6 +405,32 @@ def register_access(app):
         db().execute("delete from sessions where digest=%s", (digest(session["sid"]),))
         session.clear()
         return redirect(url_for("login"))
+
+    @app.context_processor
+    def active_sessions():
+        if request.endpoint != "settings" or not g.get("person"):
+            return {}
+        result = (
+            db()
+            .execute(
+                """select count(*) n from sessions where person=%s and digest<>%s
+               and expires_at>now()""",
+                (g.person, digest(session["sid"])),
+            )
+            .fetchone()
+        )
+        return {"other_sessions": result["n"]}
+
+    @app.post("/settings/sessions")
+    def end_other_sessions():
+        if request.form.get("action") != "end-others":
+            abort(400)
+        db().execute(
+            "delete from sessions where person=%s and digest<>%s",
+            (g.person, digest(session["sid"])),
+        )
+        flash("Signed out of other sessions. This browser is still signed in.")
+        return redirect(url_for("settings"))
 
     @app.post("/settings/password")
     def change_password():
@@ -414,6 +453,7 @@ def register_access(app):
         )
         con.execute("delete from sessions where person=%s", (g.person,))
         con.execute("delete from access_links where person=%s", (g.person,))
+        con.execute("delete from calendar_feeds where person=%s", (g.person,))
         history(g.person, "Password changed")
         signed_in({"id": g.person, "role": g.role})
         flash("Password updated. Your other devices have been signed out.")
@@ -469,7 +509,9 @@ def register_access(app):
                 )
             history(created["id"], "Invited as " + role)
             return show(
-                create_link(con, origin, "invite", created["id"]), email, "invite"
+                create_link(con, app.config["HUB_ORIGIN"], "invite", created["id"]),
+                email,
+                "invite",
             )
         person = request.form.get("person")
         account = con.execute(
@@ -480,6 +522,25 @@ def register_access(app):
             abort(404)
         if account["is_admin"]:
             abort(403)
+        if action == "correct" and account["active"] and not account["activated_at"]:
+            name = " ".join(request.form.get("name", "").split())
+            email = request.form.get("email", "").strip().lower()
+            if not valid_email(email) or not 1 <= len(name) <= 80:
+                return show(error="Enter a name and valid email for the invitation.")
+            if con.execute(
+                "select 1 from accounts where email=%s and id<>%s", (email, person)
+            ).fetchone():
+                return show(error="Another account already uses this email.")
+            con.execute(
+                "update accounts set name=%s,email=%s where id=%s",
+                (name, email, person),
+            )
+            history(person, "Corrected pending invitation and revoked earlier link")
+            return show(
+                create_link(con, app.config["HUB_ORIGIN"], "invite", person),
+                email,
+                "invite",
+            )
         if action == "link" and account["active"]:
             purpose = "reset" if account["activated_at"] else "invite"
             history(
@@ -490,7 +551,9 @@ def register_access(app):
                 ),
             )
             return show(
-                create_link(con, origin, purpose, person), account["email"], purpose
+                create_link(con, app.config["HUB_ORIGIN"], purpose, person),
+                account["email"],
+                purpose,
             )
         if action == "role" and role in ROLES and account["active"]:
             if account["role"] == role:
@@ -511,6 +574,9 @@ def register_access(app):
         con.execute("delete from access_links where person=%s", (person,))
         if action != "revoke":
             con.execute("delete from sessions where person=%s", (person,))
+            con.execute("delete from calendar_feeds where person=%s", (person,))
+            if action == "disable" or (action == "role" and role == "Alumni"):
+                con.execute("delete from directory_contacts where person=%s", (person,))
         history(person, message)
         flash(f"{account['name']} · {message}")
         return redirect(url_for("manage_access"))
@@ -549,6 +615,7 @@ def register_access(app):
             con.execute("update accounts set role=%s where id=%s", (role, g.person))
             con.execute("delete from sessions where person=%s", (g.person,))
             con.execute("delete from access_links where person=%s", (g.person,))
+            con.execute("delete from calendar_feeds where person=%s", (g.person,))
             history(g.person, f"Administrator role changed from {g.role} to {role}")
             signed_in({"id": g.person, "role": role})
             flash(

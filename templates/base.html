@@ -3,13 +3,13 @@
 {% set name,role=accounts.get(g.person, ('Chapter guest', 'Visitor')) %}
 {% set public_shell=not g.person or page=='login' %}
 {% set alumni_shell=role=='Alumni' %}
-{% set title={'week':'This week','calendar':'Chapter calendar','attendance':'My attendance','meeting':e.title if e is defined and e else '', 'service':'Service hours','excuses':'Excuses','handoffs':'Term handoffs','minutes':'Meeting minutes','budget':'Budget / reimbursements','dues':'Chapter dues','votes':'Chapter votes','directory':'Directory','board':'Chapter board','resources':'Resources','officers':'Officer desk','access':'Chapter access','settings':'Settings','login':'Chapter sign-in','alumni':'Alumni workspace','attendance_roster':'Attendance roster','qr_attendance':'QR attendance','publications':'Publications','meeting_obligations':'Meeting obligations'}.get(page,'Chapter Hub') %}
+{% set title={'updates':'Inbox','week':'This week','calendar':'Chapter calendar','attendance':'My attendance','meeting':e.title if e is defined and e else '', 'service':'Service hours','excuses':'Excuses','handoffs':'Term handoffs','minutes':'Meeting minutes','budget':'Budget / reimbursements','dues':'Chapter dues','votes':'Chapter votes','directory':'Directory','board':'Chapter board','resources':'Resources','officers':'Officer desk','access':'Chapter access','settings':'Settings','login':'Chapter sign-in','alumni':'Alumni workspace','attendance_roster':'Attendance roster','qr_attendance':'QR attendance','publications':'Publications','meeting_obligations':'Meeting obligations'}.get(page,'Chapter Hub') %}
 <!doctype html><html lang="en"{% if personal_styles and not public_shell %} style="{{ personal_styles }}"{% endif %}>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#101725"><link rel="icon" href="/static/chapter-icon-192.png"><link rel="apple-touch-icon" href="/static/chapter-icon-192.png"><link rel="manifest" href="/static/manifest.webmanifest"><title>{% block title %}{{title}}{% endblock %} · Chapter Hub</title>{% block head_script %}{% endblock %}<link rel="stylesheet" href="/static/hub.css"><link rel="stylesheet" href="/static/beta.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#101725"><link rel="icon" href="/static/chapter-icon-192.png"><link rel="apple-touch-icon" href="/static/chapter-icon-192.png"><link rel="manifest" href="/static/manifest.webmanifest"><title>{% block title %}{{title}}{% endblock %} · Chapter Hub</title>{% block head_script %}{% endblock %}<link rel="stylesheet" href="/static/hub.css"><link rel="stylesheet" href="/static/beta.css"><link rel="stylesheet" href="/static/operations.css"></head>
 <body><a class="skip" href="#main">Skip to content</a>
-<div class="shell">
-<aside class="rail"><a href="{{'/public' if public_shell else '/alumni' if alumni_shell else '/'}}" class="brand" aria-label="Chapter Hub home"><svg class="brandmark" viewBox="-84 -84 168 168" aria-hidden="true"><defs><path id="cross-arm" d="M-50.5-75.5H50.5L20.85-31.17A37.5 37.5 0 0 0-20.85-31.17Z"/></defs><use href="#cross-arm"/><use href="#cross-arm" transform="rotate(90)"/><use href="#cross-arm" transform="rotate(180)"/><use href="#cross-arm" transform="rotate(270)"/><circle r="26" fill="none" stroke="currentColor" stroke-width="10"/></svg><span>Chapter Hub<small>KAPPA ETA</small></span></a>
-<button type="button" class="mobilemenu" aria-controls="workspace-nav" aria-expanded="false">{{icon('menu')}} Menu</button>
+<div class="shell {{'has-shortcuts' if not public_shell and not alumni_shell else ''}}">
+<aside class="rail"><a href="{{'/public' if public_shell else '/alumni' if alumni_shell else '/'}}" class="brand"><svg class="brandmark" viewBox="-84 -84 168 168" aria-hidden="true"><defs><path id="cross-arm" d="M-50.5-75.5H50.5L20.85-31.17A37.5 37.5 0 0 0-20.85-31.17Z"/></defs><use href="#cross-arm"/><use href="#cross-arm" transform="rotate(90)"/><use href="#cross-arm" transform="rotate(180)"/><use href="#cross-arm" transform="rotate(270)"/><circle r="26" fill="none" stroke="currentColor" stroke-width="10"/></svg><span>Chapter Hub<small>KAPPA ETA</small></span></a>
+<button type="button" class="mobilemenu" aria-controls="workspace-nav" aria-expanded="false">{{icon('menu')}} <span>Menu</span></button>
 <nav aria-label="Chapter navigation" id="workspace-nav">
 {% set settings_nav=('settings','/settings','Settings','sliders-horizontal') %}
 {% set public_nav=('public','/public','Public site','arrow-up-right') %}
@@ -38,13 +38,18 @@
 </aside>
 <div class="work"><header class="topbar"><div class="crumb"><span>Kappa Eta</span>{{icon('chevron-right')}}<b>{{'Event details' if page=='meeting' else 'Workspace'}}</b></div>
 {% if not public_shell %}
+{% if not alumni_shell %}
+<a class="inbox-link" href="/updates" {% if page=='updates' %}aria-current="page"{% endif %} title="Inbox">
+  {{icon('bell')}}<span>Inbox</span>{% if unread_count %}<strong>{{unread_count if unread_count < 100 else '99+'}}</strong><b class="visually-hidden"> unread</b>{% endif %}
+</a>
+{% endif %}
 <details class="account">
-  <summary aria-label="Account menu for {{name}}">
-    <span class="avatar">{{name.split()[0][0]}}{{name.split()[-1][0] if name.split()|length>1}}</span>
-    <span>{{name}}<small>{{role}}</small></span>{{icon('chevron-down')}}
+  <summary>
+    <span class="avatar" aria-hidden="true">{{name.split()[0][0]}}{{name.split()[-1][0] if name.split()|length>1}}</span>
+    <span>{{name}}<small>{{role}}</small></span><span class="visually-hidden">Account menu</span>{{icon('chevron-down')}}
   </summary>
   <form action="/sign-out" method="post">
-    {{token()}}<p>{{'Temporary test account' if g.tryout else g.email}}</p>
+    {{token()}}<p><strong class="account-owner">{{name}} · {{role}}</strong>{{'Temporary test account' if g.tryout else g.email}}</p>
     <a href="/settings">Settings</a>
     {% if g.admin %}<a href="/settings/access">Chapter access</a>{% endif %}
     <button>{{'End test' if g.tryout else 'Sign out'}}</button>
@@ -52,9 +57,58 @@
 </details>
 {% endif %}</header>
 <main id="main">
-{% for msg in get_flashed_messages() %}<p role="status" class="notice">{{icon('circle-check')}}{{msg}}</p>{% endfor %}
+{% for category,msg in get_flashed_messages(with_categories=true) %}<p role="{{'alert' if category=='error' else 'status'}}" class="notice">{{icon('x' if category=='error' else 'circle-check')}}{{msg}}</p>{% endfor %}
 {% block content %}{% endblock %}
 <footer><span>Kappa Eta · Florida Institute of Technology</span><span class="pilot"><i></i>{{'Sample chapter' if g.tryout else 'Chapter beta'}}</span></footer>
-</main></div></div>
-<script nonce="{{g.script_nonce}}">const menu=document.querySelector('.mobilemenu'); const rail=document.querySelector('.rail'); menu.addEventListener('click',()=>{const open=rail.classList.toggle('open');menu.setAttribute('aria-expanded',String(open))}); document.addEventListener('keydown', e=>{if(e.key==='Escape' && rail.classList.contains('open')){rail.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.focus()}}); const account = document.querySelector('.account'); if (account) { document.addEventListener('click', e => {if (!account.contains(e.target)) account.open = false}); document.addEventListener('keydown', e => {if (e.key === 'Escape' && account.open) {account.open = false; account.querySelector('summary').focus()}}); }</script>
+</main></div>
+{% if not public_shell and not alumni_shell %}
+<nav class="mobile-shortcuts" aria-label="Quick access">
+  {% for key,href,label,glyph in [('week','/','This week','layout-dashboard'), ('calendar','/calendar','Calendar','calendar-days'), ('qr_attendance','/qr-attendance','Check-in','qr-code'), ('updates','/updates','Inbox','bell')] %}
+    <a href="{{href}}" {% if page==key or (page=='meeting' and key=='calendar') %}aria-current="page"{% endif %}>
+      {{icon(glyph)}}
+      <span>{{label}}{% if key=='updates' and unread_count %} <strong>{{unread_count if unread_count<100 else '99+'}}</strong><span class="visually-hidden"> unread</span>{% endif %}</span>
+    </a>
+  {% endfor %}
+</nav>
+{% endif %}
+</div>
+<script nonce="{{g.script_nonce}}">
+  const menu = document.querySelector('.mobilemenu');
+  const rail = document.querySelector('.rail');
+  const navigation = document.getElementById('workspace-nav');
+  const account = document.querySelector('.account');
+  function revealCurrentPage(){
+    const current = navigation.querySelector('.active');
+    if (!current || !navigation.clientHeight) return;
+    const {top,bottom}=current.getBoundingClientRect();
+    const box=navigation.getBoundingClientRect();
+    if (bottom>box.bottom || top<box.top) navigation.scrollTop += top-box.top-navigation.clientHeight/2;
+  }
+  function setMenu(open){
+    rail.classList.toggle('open',open);
+    menu.setAttribute('aria-expanded',String(open));
+    if(open) revealCurrentPage();
+  }
+  menu.addEventListener('click',()=>setMenu(!rail.classList.contains('open')));
+  document.addEventListener('keydown', e=>{
+    if(e.key!=='Escape') return;
+    if(rail.classList.contains('open')) { setMenu(false);menu.focus(); }
+    if(account?.open) { account.open=false; account.querySelector('summary').focus(); }
+  });
+  document.addEventListener('click', e=>{
+    if(account && !account.contains(e.target)) account.open=false;
+    if(!rail.contains(e.target)) setMenu(false);
+  });
+  navigation.addEventListener('focusout',e=>{
+    if(e.relatedTarget && !rail.contains(e.relatedTarget)) setMenu(false);
+  });
+  function openLinkedPanel(){
+    const target = document.getElementById(location.hash.slice(1));
+    if (!target || target.tagName !== 'DETAILS') return;
+    target.open = true;
+    target.scrollIntoView();
+  }
+  window.addEventListener('hashchange',openLinkedPanel);
+  window.addEventListener('load',()=>{revealCurrentPage();openLinkedPanel()});
+</script>
 </body></html>

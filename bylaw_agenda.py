@@ -37,7 +37,11 @@ def register_bylaw_agenda(app, db, people):
 
     @app.context_processor
     def committee_access():
-        if not g.get("person") or g.role == "Alumni":
+        if (
+            not g.get("person")
+            or g.role == "Alumni"
+            or request.endpoint == "qr_arrivals"
+        ):
             return {}
         assigned = (
             db()

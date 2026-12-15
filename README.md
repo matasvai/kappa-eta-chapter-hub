@@ -12,15 +12,27 @@ Every tab runs the same chapter views in a dedicated browser worker with an in-m
 
 ## Start a chapter pilot
 
-1. Open the private setup link in a signed-out browser. Enter your name, email and a unique password of at least 12 characters. The first account manages chapter access and starts as President.
-2. In **Settings → Chapter access**, invite a Secretary, a Social Service Officer and members. Give each person their own link privately. Each invitation works once for the selected email address and lasts seven days. Password reset links last 30 minutes.
-3. Publish an event as President. Choose the attendance category and semester carefully. Times use the Eastern time zone.
-4. As Secretary, open the event and select **Run QR check-in**. Open the ten-minute window and display the code. A member scans the QR code, signs in and confirms attendance. The Secretary can watch arrivals, correct the roll with a reason and publish meeting minutes. PDF attachments are limited to 1 MiB per revision.
-5. Use **Settings → Chapter access** to pause an account, issue a replacement link, change your own chapter role or transfer administration to another active officer. Both accounts sign in again after a transfer. A term handoff in Settings is a separate record.
+1. If the workspace is empty, open the private setup link in a signed-out browser. Enter your name, email and a unique password of at least 12 characters. The first account manages chapter access and starts as President. Existing administrators can sign in directly.
+2. In **Settings → Chapter access**, invite a Secretary and a Social Service Officer. Use **Invite a roster** to paste two spreadsheet columns or load a CSV with names and email addresses. Review up to 100 people at a time. Invite members and alumni separately. Existing accounts keep their roles. Assign officer roles individually.
+3. Give each person only their own private link. Invitations work once for the selected email address and last seven days. The Hub does not send them automatically. Password reset links last 30 minutes. Correcting a pending invitation or issuing a new link invalidates its previous link.
+4. As President, publish a meeting on **This week**. Select the attendance category, semester and required members carefully. Times use Eastern time. Meetings can repeat weekly or every two weeks. Each date has its own attendance and RSVP records. An edit affects one date. Moving a meeting asks members to reconfirm.
+5. As a member, open the meeting on **This week**, respond and check **Inbox**. On phones the bottom bar also opens the calendar and check-in. **Settings** includes home screen instructions, theme colors and a way to sign out of other sessions.
+6. As Secretary, choose **Run QR check-in**, open the ten-minute window and choose **Display in room**. This shows a code and count without the names. Members can scan the QR code or type the room code and confirm. Close check-in, then use **Attendance roster** to verify the roll. Group marking applies only to selected, unmarked members after the start. Correct a mark individually and enter a reason visible to that member. Verify the change in the member’s account on a second device.
 
-Members can submit service hours and excuses, respond to events, see attendance warnings and participate in votes. Officers can review requests, manage assignments and publish notices. Alumni have a separate workspace. Only items explicitly published to the public audience appear on the public site.
+## Day-to-day chapter tools
 
-Calendar downloads include the member's reminder preference. An imported calendar file is a snapshot. The beta does not send email or SMS. The MoneyMinder link is pending. Attendance warnings support officer review. Votes are associated with accounts in the database.
+- **Members** can choose which contact details to share in the directory. Login email stays private. The inbox shows recent notices, decisions, upcoming events, attendance changes and officer work. **My attendance** shows semester warnings for officer review. No disciplinary action happens automatically.
+- **Secretary** can filter and export the roll, see members with warnings, record excuse decisions and publish versioned minutes. Drafts stay with the Secretary. Each revision supports a PDF up to 1 MiB.
+- **Social Service Officer** can approve or decline entries, filter review history and export semester totals by member. The date of service determines the semester. Pending hours stay separate from approved hours.
+- **Officers** can track assignments and follow-up work. The President can edit, archive and restore notices and resources. Member votes are associated with accounts in the database.
+- **President and Secretary** can preview newsletters and events under **Publications**. Confirm the audience before publishing. Public links are available only for public items. Alumni have their own workspace for RSVPs, newsletters and mentoring interests.
+- **Administrator** can pause access, replace an invitation and transfer administration to an active officer. Both accounts sign in again after a transfer. Use **Settings → Term handoffs** for transition notes. **Dues ledger** opens the ATO Portal. **Budget / reimbursements** stays unconfigured until the administrator adds the chapter’s member-facing MoneyMinder URL under Settings.
+
+## Event reminders
+
+Choose a lead time under **Settings → Calendar reminders**. The Hub shows reminders in the inbox. Download a one-time calendar file or use **Private calendar subscription** in a hosted member account. After consent, copy the link while it is visible and subscribe through your calendar app. Anyone with the link can read the times, locations and titles of the included events. Keep it private.
+
+Calendar apps control refresh timing and alerts. Check the Hub for last-minute changes. Revoke a lost link and remove the old subscription in your calendar app. Changing a password or chapter role, resetting a password or pausing access also revokes the feed. Email and SMS delivery are not connected.
 
 ## Local development
 
@@ -36,13 +48,16 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 scripts/check
 ```
 
-To check tab isolation, navigation and account expiry, leave `./run` open and use a second terminal.
+For browser tests, install Playwright and the optional QR decoder. The pilot test starts a fresh, isolated database and local server. The temporary account test needs `./run` open in a second terminal.
 
 ```sh
-uv pip install --python .venv/bin/python playwright==1.66.0
-.venv/bin/python -m playwright install chromium
+uv pip install --python .venv/bin/python playwright==1.66.0 pillow==13.0.0 zxing-cpp==3.2.2
+.venv/bin/python -m playwright install chromium webkit firefox
+.venv/bin/python -m scripts.check_pilot_browser --decode-qr
 .venv/bin/python scripts/check_tryout_browser.py
 ```
+
+Pass `--browser webkit` or `--browser firefox` to either browser test to switch engines. The pilot test accepts `--evidence` with a directory for screenshots. All chapter actions in that test use disposable accounts.
 
 ## Operate the hosted beta
 

@@ -1,6 +1,5 @@
 """Chapter features shared by the hosted Hub and a disposable browser workspace."""
 
-import re
 from calendar import Calendar
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -16,17 +15,20 @@ from flask import (
 )
 
 from attendance_policy import LIMITS, RESTRICTED, attendance_warnings, current_term
-from bylaw_agenda import local_time, register_bylaw_agenda
+from bylaw_agenda import register_bylaw_agenda
 from chapter_ballots import next_motion_notice, next_open_vote, register_ballots
 from chapter_board import register_board
 from chapter_calendar import register_calendar
 from chapter_community import register_community
 from chapter_dues import register_dues
+from chapter_events import event_state, register_events, schedule_locked
 from chapter_minutes import register_minutes
 from chapter_qr import register_qr
-from chapter_requests import EXCUSE_EVENT_TYPES, register_requests
+from chapter_requests import register_requests
 from chapter_roster import register_roster
+from chapter_service import register_service, service_totals
 from chapter_settings import register_settings
+from chapter_updates import register_updates
 from officers import register_officers
 from transitions import register_transitions
 
@@ -44,12 +46,17 @@ def register_workspace(app, db, people, officers, unique_violation):
 
     @app.context_processor
     def handoff_navigation():
-        has_handoffs = g.person in people and bool(
-            db()
-            .execute(
-                "SELECT 1 FROM officer_handoffs WHERE recipient=%s LIMIT 1", (g.person,)
+        has_handoffs = (
+            request.endpoint != "qr_arrivals"
+            and g.person in people
+            and bool(
+                db()
+                .execute(
+                    "SELECT 1 FROM officer_handoffs WHERE recipient=%s LIMIT 1",
+                    (g.person,),
+                )
+                .fetchone()
             )
-            .fetchone()
         )
         return {"accounts": g.accounts, "has_handoffs": has_handoffs}
 
@@ -73,17 +80,27 @@ def register_workspace(app, db, people, officers, unique_violation):
         rows = (
             db()
             .execute(
-                """SELECT e.*,r.value response,m.value mark,
+                """SELECT e.*,r.value response,r.for_start,m.value mark,w.closes_at,
             EXISTS(SELECT 1 FROM event_required er WHERE er.event=e.id AND er.person=%s) required_for_member
             FROM events e
+            LEFT JOIN qr_windows w ON w.event=e.id
             LEFT JOIN responses r ON r.event=e.id AND r.person=%s
             LEFT JOIN marks m ON m.event=e.id AND m.person=%s ORDER BY starts,id""",
                 (g.person, g.person, g.person),
             )
             .fetchall()
         )
-        today = datetime.now(zone).date()
-        now = datetime.now(zone).strftime("%Y-%m-%dT%H:%M")
+        instant = datetime.now(zone)
+        today = instant.date()
+        now = instant.isoformat()[:16]
+        for row in rows:
+            event_state(row, instant)
+            row["check_in_open"] = bool(
+                not row["cancelled_at"]
+                and row["closes_at"]
+                and datetime.fromisoformat(row["closes_at"]) > instant
+                and row["invited"]
+            )
         week = [
             r
             for r in rows
@@ -92,7 +109,19 @@ def register_workspace(app, db, people, officers, unique_violation):
             <= r["starts"][:10]
             < (today + timedelta(days=7)).isoformat()
         ]
-        featured = next((r for r in week if r["starts"] >= now), None)
+        live = next((r for r in rows if r["check_in_open"] and not r["mark"]), None)
+        featured = live or next(
+            (r for r in week if r["invited"] and not r["ended"]), None
+        )
+        if not featured:
+            featured = next(
+                (
+                    r
+                    for r in rows
+                    if r["invited"] and not r["cancelled_at"] and r["starts"] > now
+                ),
+                None,
+            )
         selected = next((r for r in rows if r["id"] == event), None)
         if page == "meeting" and not selected:
             abort(404)
@@ -129,21 +158,56 @@ def register_workspace(app, db, people, officers, unique_violation):
             weeks = Calendar(firstweekday=6).monthdatescalendar(month.year, month.month)
         except (ValueError, OverflowError):
             abort(400)
-        agenda = rows if page == "calendar" else week
-        if page == "calendar" and selected_day:
-            agenda = [r for r in rows if r["starts"][:10] == selected_day.isoformat()]
+        view = request.args.get(
+            "view", "month" if "month" in request.args else "upcoming"
+        )
+        if view not in ("month", "upcoming", "past"):
+            view = "upcoming"
+        agenda = week
+        if page == "calendar":
+            if selected_day:
+                view = "month"
+                agenda = [
+                    r for r in rows if r["starts"][:10] == selected_day.isoformat()
+                ]
+            elif view == "month":
+                agenda = [r for r in rows if r["starts"][:7] == month.isoformat()[:7]]
+            elif view == "past":
+                agenda = [r for r in reversed(rows) if r["ended"]]
+            else:
+                agenda = [r for r in rows if not r["ended"]]
+        schedule_changes = []
+        editable = False
+        if selected and not selected["cancelled_at"]:
+            if selected["revision"]:
+                schedule_changes = (
+                    db()
+                    .execute(
+                        """select actor,title,starts,place,duration_minutes,details,attendance_category,
+                        academic_term,excuse_event_type,scope_changed,reason,at from event_history
+                        where event=%s order by revision desc""",
+                        (event,),
+                    )
+                    .fetchall()
+                )
+            editable = g.role == "President" and not schedule_locked(db(), selected)
         replies = {}
         if selected and g.role in ("President", "Secretary"):
             replies = {
-                r["person"]: r["value"]
+                r["person"]: (
+                    "Reconfirm"
+                    if r["for_start"] and r["for_start"] != selected["starts"]
+                    else r["value"]
+                )
                 for r in db().execute(
-                    "select person,value from responses where event=%s", (event,)
+                    "select person,value,for_start from responses where event=%s",
+                    (event,),
                 )
             }
         announcement = (
             db()
             .execute(
-                "SELECT * FROM announcements ORDER BY pinned DESC, published DESC, id DESC LIMIT 1"
+                "SELECT * FROM announcements WHERE archived_at is null ORDER BY pinned DESC, coalesce(edited_at,published) DESC, id DESC LIMIT 1"
             )
             .fetchone()
             if page == "week"
@@ -151,12 +215,14 @@ def register_workspace(app, db, people, officers, unique_violation):
         )
         actions = []
         if page == "week":
-            unanswered = [r for r in week if not r["response"] and r["starts"] >= now]
+            unanswered = [r for r in week if r["needs_rsvp"] and not r["check_in_open"]]
             if unanswered:
                 actions.append(
                     (
                         "calendar-check",
-                        "Respond to an event",
+                        "Confirm a new time"
+                        if unanswered[0]["reconfirm"]
+                        else "Respond to an event",
                         unanswered[0]["title"],
                         url_for("meeting", event=unanswered[0]["id"]),
                     )
@@ -263,8 +329,47 @@ def register_workspace(app, db, people, officers, unique_violation):
             if event
             else set()
         )
+        if selected and selected["attendance_category"] in RESTRICTED:
+            replies = {
+                pid: response
+                for pid, response in replies.items()
+                if pid in required_for_event
+            }
+        term_marks = [
+            r
+            for r in rows
+            if r["academic_term"] == selected_term
+            and not r["cancelled_at"]
+            and r["started"]
+            and r["mark"]
+        ]
+        if page == "week" and g.role == "Secretary" and featured:
+            actions.insert(
+                0,
+                (
+                    "qr-code",
+                    "Manage check-in",
+                    featured["title"],
+                    url_for("qr_secretary", event=featured["id"]),
+                ),
+            )
         return render_template(
             "hub.html",
+            semester_service=service_totals(db(), g.person, selected_term)
+            if page == "week"
+            else {},
+            attended=sum(r["mark"] in ("Present", "Late") for r in term_marks),
+            attendance_total=len(term_marks),
+            calendar_view=view,
+            editable=editable,
+            schedule_changes=schedule_changes,
+            marked_rows=[
+                r
+                for r in reversed(rows)
+                if r["mark"]
+                and r["academic_term"] == selected_term
+                and not r["cancelled_at"]
+            ],
             can_view_committee_report=bool(
                 selected
                 and selected["attendance_category"] == "committee"
@@ -298,91 +403,12 @@ def register_workspace(app, db, people, officers, unique_violation):
             month=month,
             previous=previous,
             following=following,
-            event_days={r["starts"][:10] for r in rows},
+            event_days={r["starts"][:10] for r in rows if not r["cancelled_at"]},
             marks=marks,
             changes=changes,
             today=today,
             until=today + timedelta(days=6),
         )
-
-    def classification_from_form(starts, previous_event_type="standard"):
-        category = request.form.get("attendance_category", "").strip() or None
-        if category not in LIMITS and category != "optional":
-            abort(400)
-        event_type = request.form.get("excuse_event_type", previous_event_type)
-        if event_type not in EXCUSE_EVENT_TYPES:
-            abort(400)
-        term = request.form.get("academic_term", "").strip() or current_term(starts)
-        if not re.fullmatch(r"(Spring|Summer|Fall) [0-9]{4}", term):
-            flash(
-                "Enter a semester such as Fall 2026, or leave it blank to use the event date."
-            )
-            abort(400)
-        required = (
-            set(request.form.getlist("required_people"))
-            if category in RESTRICTED
-            else set()
-        )
-        if not required and category in RESTRICTED:
-            flash("Select the members required to attend this meeting.")
-            abort(400)
-        if not required.issubset(people):
-            abort(400)
-        return category, term, required, event_type
-
-    def save_required_members(con, event, members):
-        con.execute("DELETE FROM event_required WHERE event=%s", (event,))
-        con.cursor().executemany(
-            "INSERT INTO event_required(event, person) VALUES(%s, %s)",
-            ((event, member) for member in members),
-        )
-
-    @app.post("/meeting/<int:event>/classification")
-    def classify_meeting(event):
-        if g.role != "President":
-            abort(403)
-        con = db()
-        row = con.execute(
-            "SELECT starts,excuse_event_type FROM events WHERE id=%s", (event,)
-        ).fetchone()
-        if not row:
-            abort(404)
-        category, term, required, event_type = classification_from_form(
-            datetime.fromisoformat(row["starts"]), row["excuse_event_type"]
-        )
-        con.execute(
-            "UPDATE events SET attendance_category=%s,academic_term=%s,excuse_event_type=%s WHERE id=%s",
-            (category, term, event_type, event),
-        )
-        save_required_members(con, event, required)
-        flash("Attendance classification saved.")
-        return redirect(url_for("meeting", event=event))
-
-    @app.post("/publish")
-    def publish():
-        if g.role != "President":
-            abort(403)
-        title, place, starts = [
-            request.form.get(k, "").strip() for k in ("title", "place", "starts")
-        ]
-        instant = local_time(starts)
-        if not instant or not 2 <= instant.year <= 9998:
-            flash("Choose a valid Eastern time outside the daylight saving transition.")
-            abort(400)
-        start = instant.astimezone(zone)
-        starts = start.strftime("%Y-%m-%dT%H:%M")
-        if not all(0 < len(v) <= 100 for v in (title, place)):
-            abort(400)
-        category, term, required, event_type = classification_from_form(start)
-        con = db()
-        event = con.execute(
-            """INSERT INTO events(title,place,starts,author,attendance_category,academic_term,excuse_event_type)
-               VALUES(%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
-            (title, place, starts, g.person, category, term, event_type),
-        ).fetchone()["id"]
-        save_required_members(con, event, required)
-        flash("Meeting published to the chapter calendar.")
-        return redirect(url_for("meeting", event=event))
 
     @app.post("/meeting/<int:event>/<action>")
     def record(event, action):
@@ -398,9 +424,27 @@ def register_workspace(app, db, people, officers, unique_violation):
         person = g.person
         value = request.form.get("value")
         if action == "rsvp" and value in ("Going", "Can't go"):
+            if meeting_row["starts"] <= datetime.now(zone).isoformat()[:16]:
+                flash("RSVPs closed when the event started.")
+                return redirect(url_for("meeting", event=event))
+            if (
+                "for_start" in request.form
+                and request.form["for_start"] != meeting_row["starts"]
+            ):
+                flash("This event moved. Check the new time and respond again.")
+                return redirect(url_for("meeting", event=event))
+            if (
+                meeting_row["attendance_category"] in RESTRICTED
+                and not con.execute(
+                    "select 1 from event_required where event=%s and person=%s",
+                    (event, person),
+                ).fetchone()
+            ):
+                abort(403)
             con.execute(
-                "INSERT INTO responses VALUES(%s,%s,%s) ON CONFLICT(event,person) DO UPDATE SET value=excluded.value",
-                (event, person, value),
+                """INSERT INTO responses(event,person,value,for_start) VALUES(%s,%s,%s,%s)
+                   ON CONFLICT(event,person) DO UPDATE SET value=excluded.value,for_start=excluded.for_start""",
+                (event, person, value, meeting_row["starts"]),
             )
             flash("RSVP saved.")
         elif action == "roll":
@@ -417,6 +461,14 @@ def register_workspace(app, db, people, officers, unique_violation):
             old = con.execute(
                 "SELECT value FROM marks WHERE event=%s AND person=%s", (event, person)
             ).fetchone()
+            if "previous" in request.form and request.form["previous"] != (
+                old["value"] if old else "Unmarked"
+            ):
+                flash(
+                    "This mark changed while the form was open. Review the current mark before correcting it.",
+                    "error",
+                )
+                return redirect(url_for("meeting", event=event, mark=person))
             if not old or old["value"] != value:
                 con.execute(
                     "INSERT INTO marks VALUES(%s,%s,%s) ON CONFLICT(event,person) DO UPDATE SET value=excluded.value",
@@ -437,11 +489,16 @@ def register_workspace(app, db, people, officers, unique_violation):
                 flash("Attendance saved.")
             else:
                 flash("Attendance already recorded.")
+            if request.form.get("back") == "roll":
+                return redirect(url_for("attendance_roster", event=event))
         else:
             abort(400)
         return redirect(url_for("meeting", event=event))
 
+    register_events(app, db, people)
+    register_updates(app, db)
     register_calendar(app, db)
+    register_service(app, db, people)
     register_dues(app, people)
     register_board(app, db, people)
     register_requests(app, db, people, unique_violation)
@@ -455,29 +512,6 @@ def register_workspace(app, db, people, officers, unique_violation):
     register_community(app, db, people)
     register_roster(app, db, people)
     register_qr(app, db, people)
-
-    @app.post("/meeting/<int:event>/cancel")
-    def cancel_event(event):
-        if g.role != "President":
-            abort(403)
-        reason = request.form.get("reason", "").strip()
-        if not 1 <= len(reason) <= 200:
-            abort(400)
-        con = db()
-        changed = con.execute(
-            """UPDATE events SET cancelled_at=%s,cancel_reason=%s
-            WHERE id=%s AND cancelled_at IS NULL""",
-            (datetime.now(zone).isoformat(), reason, event),
-        )
-        if (
-            not changed.rowcount
-            and not db()
-            .execute("SELECT id FROM events WHERE id=%s", (event,))
-            .fetchone()
-        ):
-            abort(404)
-        flash("Event cancelled. Members can see the reason on the calendar.")
-        return redirect(url_for("meeting", event=event))
 
     @app.errorhandler(400)
     @app.errorhandler(403)

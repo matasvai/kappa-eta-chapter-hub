@@ -17,8 +17,14 @@
 {% for r in events %}
 <li><a class="eventrow" href="/meeting/{{r.id}}">
   {{datechip(r)}}
-  <div class="eventinfo"><strong>{{r.title}}</strong><small>{{r.starts|date('%-I:%M %p')}} · {{r.place}}</small></div>
-  <span class="rowstatus">{{status('Cancelled') if r.cancelled_at and not attendance else status(r.mark or 'Unmarked') if attendance else status(r.response or 'RSVP needed', not r.response)}}</span>
+  <div class="eventinfo"><strong>{{r.title}}</strong><small>{{r.starts|date('%a · %-I:%M %p')}} · {{r.place}}</small></div>
+  <span class="rowstatus">{% if r.cancelled_at %}{{status('Cancelled')}}
+    {% elif attendance %}{{status(r.mark or 'Unmarked')}}
+    {% elif r.check_in_open and not r.mark %}{{status('Check-in open',true)}}
+    {% elif r.started %}{{status(r.mark or ('Ended' if r.ended else 'In progress'))}}
+    {% elif not r.invited %}{{status('Not required')}}
+    {% elif r.reconfirm %}{{status('Confirm new time',true)}}
+    {% else %}{{status(r.response or 'RSVP needed', not r.response)}}{% endif %}</span>
   {{icon('chevron-right')}}
 </a></li>
 {% else %}<li class="empty">No events scheduled for this period.</li>{% endfor %}
@@ -28,12 +34,12 @@
 {% macro calendar_widget() %}
 <section class="panel month">
 <div class="monthhead"><h2>{{month.strftime('%B %Y')}}</h2>
-<div class="arrows"><a href="?month={{previous}}#month" aria-label="Previous month">{{icon('chevron-left')}}</a><a href="?month={{following}}#month" aria-label="Next month">{{icon('chevron-right')}}</a></div></div>
+<div class="arrows"><a href="?month={{previous}}{{'' if page=='calendar' else '#month'}}" aria-label="Previous month">{{icon('chevron-left')}}</a><a href="?month={{following}}{{'' if page=='calendar' else '#month'}}" aria-label="Next month">{{icon('chevron-right')}}</a></div></div>
 <div class="dates" aria-label="Chapter calendar">
 {% for weekday in ['Su','Mo','Tu','We','Th','Fr','Sa'] %}<span class="dow">{{weekday}}</span>{% endfor %}
 {% for week in weeks %}{% for day in week %}
 {% if day.month==month.month %}
-<a class="day {{'today' if day==today}} {{'has-event' if day.isoformat() in event_days}} {{'selected' if day==selected_day}}" href="/calendar?day={{day.isoformat()}}" aria-label="{{day.strftime('%A, %B %-d, %Y')}}{{', chapter event' if day.isoformat() in event_days}}" {% if day==today %}aria-current="date"{% endif %}>{{day.day}}</a>
+<a class="day {{'today' if day==today}} {{'has-event' if day.isoformat() in event_days}} {{'selected' if day==selected_day}}" href="/calendar?day={{day.isoformat()}}#agenda" aria-label="{{day.strftime('%A, %B %-d, %Y')}}{{', chapter event' if day.isoformat() in event_days}}" {% if day==today %}aria-current="date"{% endif %}>{{day.day}}</a>
 {% else %}<span class="outside">{{day.day}}</span>{% endif %}
 {% endfor %}{% endfor %}</div>
 <div class="legend"><span><i class="todaykey"></i>Today</span><span><i class="eventkey"></i>Chapter event</span></div></section>

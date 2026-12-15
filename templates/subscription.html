@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, token, status with context %}
+{% block title %}Calendar sync{% endblock %}
+{% block content %}
+<a class="back" href="/settings#reminders">{{icon('chevron-left')}}Reminder settings</a>
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Personal settings</div><h1>Calendar sync</h1></div></div>
+<div class="columns">
+  <div class="stack">
+    <section class="panel">
+      <div class="panelhead"><h2>Private subscription</h2>{{ status('Active' if active else 'Off',active) }}</div>
+      {% if link %}
+      <div class="bodycopy">
+        <p><strong>Copy this link now.</strong> It only appears once. Keep it private and paste it only into a calendar app you trust.</p>
+        <label>Your calendar URL<input id="feed-url" type="text" readonly value="{{link}}" autocomplete="off"></label>
+        <button type="button" class="btn primary" data-copy="feed-url">Copy private link</button>
+        <span role="status" class="hint" id="copy-state"></span>
+      </div>
+      {% elif active %}
+      <div class="bodycopy"><strong>Link active since {{active.strftime('%B %-d, %Y')}}</strong>
+      <p>If you lost the link, revoke it and create another. Remove the old subscription from your calendar app to avoid duplicates.</p></div>
+      {% endif %}
+      {% if active %}
+      <details class="editor">
+        <summary>Revoke subscription {{icon('chevron-down')}}</summary>
+        <form method="post" action="/settings/calendar">{{token()}}
+          <input type="hidden" name="version" value="{{version}}">
+          <p>This immediately stops future requests. Your calendar app may retain events it has already downloaded.</p>
+          <button class="btn secondary" name="action" value="revoke">Revoke private link</button>
+        </form>
+      </details>
+      {% else %}
+      <form class="bodycopy" method="post" action="/settings/calendar">
+        {{token()}}
+        <strong>Follow upcoming chapter events in your own calendar.</strong>
+        <p>This read-only feed includes event names, times, locations, and cancellations. It omits notes, member names, RSVPs and attendance records.</p>
+        <label class="check-line"><input name="consent" type="checkbox" value="yes" required>Anyone with my link can see my schedule. I’ll keep the link private.</label>
+        <button class="btn primary" name="action" value="create">Create private link</button>
+      </form>
+      {% endif %}
+    </section>
+  </div>
+  <section class="panel">
+    <div class="panelhead"><h2>Connect a calendar</h2>{{icon('calendar-plus')}}</div>
+    <div class="bodycopy">
+      <strong>On iPhone</strong><p>In Calendar, open Calendars, then Add Calendar and Add Subscription Calendar. Paste your link.</p>
+      <strong>On a computer</strong><p>Choose Subscribe from web or From URL in your calendar app and paste the link.</p>
+      <p class="hint">Your calendar app controls refresh timing and alerts. Check the Hub for last-minute changes.</p>
+      <a href="/calendar.ics" class="textlink">Download a snapshot instead {{icon('arrow-right')}}</a>
+    </div>
+  </section>
+</div>
+{% if link %}
+<script nonce="{{g.script_nonce}}">
+document.querySelector("[data-copy]").addEventListener("click",async () => {
+  const input = document.getElementById("feed-url");
+  const status = document.getElementById("copy-state");
+  try {await navigator.clipboard.writeText(input.value); status.textContent="Link copied."}
+  catch {input.select(); status.textContent="Select Copy to save your link."}
+});
+</script>
+{% endif %}
+{% endblock %}

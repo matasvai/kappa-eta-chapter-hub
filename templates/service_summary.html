@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon with context %}
+{% block title %}Service totals{% endblock %}
+{% block content %}
+<a class="back" href="/service">{{icon('chevron-left')}} Service hours</a>
+<div class="titlebar wrap">
+  <div><div class="eyebrow"><i class="rule"></i>Social Service Officer</div><h1>Service totals</h1></div>
+  {% if members %}<a class="btn secondary" href="{{download}}">Export CSV</a>{% endif %}
+</div>
+<div class="stack">
+  <section class="panel">
+    <form method="get" class="bodycopy directory-search">
+      <label>Find a member<input name="q" type="search" value="{{query}}" maxlength="100"></label>
+      <label>Semester<select name="term">{% for value in terms %}<option {{'selected' if value==term}}>{{value}}</option>{% endfor %}</select></label>
+      <label>Sort by<select name="sort">{% for key,label in sorts.items() %}<option value="{{key}}" {{'selected' if order==key}}>{{label}}</option>{% endfor %}</select></label>
+      <button class="btn secondary">Apply filters</button>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panelhead"><h2>{{term}}</h2><small>{{'Matching members' if query else 'Chapter total'}} · {{hours(approved)}} h approved · {{hours(pending)}} h pending</small></div>
+    {% if members %}
+    <table class="summary-table">
+      <thead><tr><th scope="col">Member</th><th scope="col">Approved entries</th><th scope="col">Approved hours</th><th scope="col">Pending hours</th></tr></thead>
+      <tbody>{% for member in members %}
+      <tr>
+        <th scope="row">{% if member.entries %}<a class="textlink" href="{{url_for('service',member=member.id,_anchor='reviewed')}}" title="Reviewed service entries across semesters">{{member.name}}</a>{% else %}{{member.name}}{% endif %}</th>
+        <td><span aria-hidden="true">Approved entries</span>{{member.entries}}</td>
+        <td><span aria-hidden="true">Approved hours</span>{{hours(member.approved)}}</td>
+        <td><span aria-hidden="true">Pending hours</span>{{hours(member.pending)}}</td>
+      </tr>
+      {% endfor %}</tbody>
+    </table>
+    {% else %}<div class="empty"><strong>No matching members</strong><p>Try a different name.</p></div>{% endif %}
+    <p class="bodycopy hint">Hours count toward the semester when the service took place. Only approved entries count toward the total.</p>
+  </section>
+</div>
+{% endblock %}

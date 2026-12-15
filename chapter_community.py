@@ -170,12 +170,23 @@ def register_community(app, db, people):
         items = (
             db()
             .execute(
-                """SELECT p.*, (SELECT COUNT(*) FROM alumni_responses r WHERE r.event=p.id AND r.response='Going') AS going
+                """SELECT p.id,p.title,p.audience,p.kind,p.starts,p.published_at,p.author
                 FROM community_publications p WHERE withdrawn_at IS NULL
                 ORDER BY published_at DESC,id DESC"""
             )
             .fetchall()
         )
+        replies = {}
+        for row in db().execute(
+            """select r.event,r.response,a.name from alumni_responses r
+               join accounts a on a.id=r.person
+               join community_publications p on p.id=r.event
+               where p.withdrawn_at is null and a.active and a.role='Alumni'
+               order by lower(a.name),a.id"""
+        ):
+            replies.setdefault(row["event"], {}).setdefault(row["response"], []).append(
+                row["name"]
+            )
         alumni_interest = (
             db()
             .execute(
@@ -189,6 +200,7 @@ def register_community(app, db, people):
             page="publications",
             people=people,
             items=items,
+            replies=replies,
             audiences=AUDIENCES,
             alumni_interest=alumni_interest,
             alumni=g.accounts,
@@ -253,7 +265,11 @@ def register_community(app, db, people):
                 g.person,
             ),
         )
-        flash("Published for the selected audience.")
+        flash(
+            "Published on the public site."
+            if audience == "public"
+            else "Published for alumni only."
+        )
         return redirect(url_for("publications"))
 
     @app.post("/publications/<kind>/<int:item>/remove")

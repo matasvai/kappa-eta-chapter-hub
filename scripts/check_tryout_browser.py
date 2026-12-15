@@ -1,6 +1,8 @@
 """Run optional browser checks against the public test gate, with no chapter login."""
 
 import argparse
+import re
+from datetime import date
 from urllib.parse import unquote_plus, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
@@ -18,12 +20,137 @@ def blank(page):
     assert not page.workers
 
 
+def end(page):
+    # Firefox delivers the worker's close event asynchronously after termination.
+    # Wait for that event before checking storage, navigation and a fresh start.
+    (worker,) = page.workers
+    with worker.expect_event("close", timeout=5000):
+        page.locator("#end-test").click()
+    blank(page)
+
+
 def start(page, name):
     page.locator("#try-name").fill(name)
     page.locator("#start-test").click()
     frame = page.frame_locator("iframe")
     expect(frame.locator(".account")).to_contain_text(name, timeout=45000)
     return frame
+
+
+def operations(page):
+    """Run member and officer workflows without touching the hosted database."""
+    page.set_viewport_size({"width": 375, "height": 812})
+    frame = start(page, "Parker Example")
+    page.set_default_timeout(10000)
+
+    def switch(role, expected):
+        page.locator("#view-as").select_option(role)
+        expect(frame.locator(".account")).to_contain_text(expected)
+        expect(page.locator("#trial-error")).to_be_hidden()
+
+    def nav(path):
+        link = frame.locator(f'#workspace-nav a[data-hub$="/{path}"]')
+        if not link.is_visible():
+            frame.locator(".mobilemenu").click()
+        link.click()
+        expect(
+            frame.locator(f'#workspace-nav a.active[data-hub$="/{path}"]')
+        ).to_have_count(1)
+
+    def shortcut(path):
+        frame.locator(f'.mobile-shortcuts a[data-hub$="/{path}"]').click()
+        expect(
+            frame.locator(f'.mobile-shortcuts a[aria-current][data-hub$="/{path}"]')
+        ).to_have_count(1)
+
+    shortcut("updates")
+    frame.locator("button[value=all]").click()
+    expect(frame.locator(".inbox-row.is-new")).to_have_count(0)
+    nav("service")
+    frame.locator("input[name=title]").fill("Practice service")
+    frame.locator("input[name=hours]").fill("1.5")
+    frame.locator("textarea[name=details]").fill("Private volunteer work")
+    frame.get_by_text("Submit hours").click()
+    expect(frame.locator("main")).to_contain_text("Service entry submitted")
+    switch("service", "Sam Rivera")
+    nav("service")
+    frame.locator("article").filter(has_text="Practice service").locator(
+        "button[value=Approved]"
+    ).click()
+    expect(frame.locator("main")).to_contain_text("Practice service")
+    frame.locator('a[data-hub$="/service/summary"]').click()
+    expect(frame.locator("h1")).to_have_text("Service totals")
+    expect(frame.locator(".summary-table")).to_contain_text("Parker Example")
+    switch("member", "Parker Example")
+    shortcut("updates")
+    frame.locator(".inbox-open").filter(has_text="Practice service").click()
+    expect(frame.locator("main")).to_contain_text("Sam Rivera reviewed")
+    print("Phone shortcuts, member service, officer approval, totals and inbox passed.")
+
+    switch("president", "Jordan Ellis")
+    frame.locator("#publish summary").click()
+    editor = frame.locator("#publish form")
+    editor.locator("input[name=title]").fill("Practice gathering")
+    editor.locator("input[name=place]").fill("West lawn")
+    editor.locator("input[name=starts]").fill(f"{date.today().year + 1}-06-05T14:00")
+    editor.locator("select[name=attendance_category]").select_option("optional")
+    editor.locator("select[name=frequency]").select_option("weekly")
+    editor.locator("input[name=count]").fill("3")
+    editor.get_by_text("Publish meeting", exact=True).click()
+    expect(frame.locator("h1")).to_have_text("Practice gathering")
+    frame.locator("#edit-event summary").click()
+    edit = frame.locator("#edit-event form")
+    edit.locator("input[name=place]").fill("South lawn")
+    edit.locator("input[name=reason]").fill("Field reserved")
+    edit.locator("button").click()
+    expect(frame.locator("main")).to_contain_text("Field reserved")
+    switch("member", "Parker Example")
+    shortcut("calendar")
+    expect(
+        frame.locator(".eventrow").filter(has_text="Practice gathering")
+    ).to_have_count(3)
+    expect(frame.locator(".eventrow").filter(has_text="South lawn")).to_have_count(1)
+    print("Recurring events and isolated edits passed.")
+
+    switch("secretary", "Maya Chen")
+    shortcut("qr-attendance")
+    frame.locator('a[data-hub$="/meeting/1/qr"]').first.click()
+    frame.locator("button[value=open]").click()
+    frame.locator("#display-code").click()
+    dialog = frame.get_by_role("dialog")
+    expect(dialog).to_be_visible()
+    expect(dialog).to_contain_text("separate practice session")
+    expect(dialog).not_to_contain_text("Maya Chen")
+    expect(dialog.locator("#room-code")).to_be_visible()
+    frame.locator("#exit-room").click()
+    frame.locator("#member-scan-link").click()
+    expect(page.locator("#view-as")).to_have_value("member")
+    expect(frame.locator("input[name=code]")).to_have_value(re.compile(r"[0-9A-F]{12}"))
+    frame.get_by_text("Confirm check-in").click()
+    expect(frame.locator("main")).to_contain_text("Present")
+    switch("secretary", "Maya Chen")
+    shortcut("qr-attendance")
+    frame.locator('a[data-hub$="/meeting/1/qr"]').first.click()
+    expect(frame.locator("#arrival-list")).to_contain_text("Parker Example")
+    frame.locator("#close-check-in").click()
+    expect(frame.locator("#close-check-in")).to_have_count(0)
+    nav("attendance-roster")
+    frame.locator("details.editor > summary").first.click()
+    frame.locator("select[name=event]").first.select_option("4")
+    frame.get_by_text("Open meeting roll").click()
+    batch = frame.locator("#batch-roll")
+    frame.locator("input[form=batch-roll][value=secretary]").check()
+    batch.locator("select[name=value]").select_option("Present")
+    batch.locator("input[name=reason]").fill("Manual review")
+    batch.locator("button").click()
+    expect(frame.locator("main")).to_contain_text("1 marked Present.")
+    with page.expect_download() as download:
+        frame.get_by_text("Export CSV").click()
+    assert "Maya Chen" in download.value.path().read_text()
+    switch("warning", "Jamie Park")
+    expect(frame.locator("main")).to_contain_text("At the limit")
+    end(page)
+    print("Secretary and member QR, group roll, CSV export and warning account passed.")
 
 
 def check(context, origin):
@@ -65,19 +192,29 @@ def check(context, origin):
     first.reload(wait_until="domcontentloaded")
     blank(first)
     start(first, "Rory Example")
-    first.locator("#end-test").click()
-    blank(first)
+    end(first)
     first.go_back()
     blank(first)
     first.go_forward()
     blank(first)
     print("Leaving the site, reload, End test and history restoration passed.")
 
+    operations(first)
     assert not context.cookies()
     for method, resource in requests:
         assert method == "GET"
         assert resource == url or resource.startswith((origin + "/static/", "data:"))
-        assert "Example" not in unquote_plus(resource)
+        assert not any(
+            marker in unquote_plus(resource)
+            for marker in (
+                "Example",
+                "Private volunteer",
+                "Practice gathering",
+                "West lawn",
+                "Manual review",
+                "Practice service",
+            )
+        )
     print("No test accounts or form data were sent to the server.")
 
 
@@ -86,6 +223,9 @@ if __name__ == "__main__":
     parser.add_argument("origin", nargs="?", default="http://127.0.0.1:4178")
     parser.add_argument(
         "--browser", choices=("chromium", "firefox", "webkit"), default="chromium"
+    )
+    parser.add_argument(
+        "--executable", help="Path to a local Playwright browser executable"
     )
     options = parser.parse_args()
     target = urlsplit(options.origin.rstrip("/"))
@@ -109,7 +249,9 @@ if __name__ == "__main__":
             if options.browser == "chromium"
             else {}
         )
-        browser = getattr(pw, options.browser).launch(**launch_options)
+        browser = getattr(pw, options.browser).launch(
+            executable_path=options.executable, **launch_options
+        )
         try:
             check(browser.new_context(), target.geturl())
         finally:

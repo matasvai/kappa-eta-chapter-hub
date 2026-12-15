@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
-{% from 'components.html' import icon, status with context %}
+{% from 'components.html' import icon, status, token with context %}
+{% from 'attendance_guidance.html' import warnings as show_warnings %}
 {% block title %}Attendance roster{% endblock %}
 {% block content %}
 <style>
@@ -40,13 +41,17 @@
     <button class="btn secondary">Open meeting roll</button>
   </form>
 </details>
+{% if member %}{{ show_warnings(warnings,term,officer=true) }}{% endif %}
 <section class="panel editor">
   <div class="panelhead roll-heading">
     <div>{% if selected %}<h2>{{selected.title}}</h2>
     <small>{{selected.starts|date('%b %-d, %Y · %-I:%M %p')}} ET · {{term}}{{' · Cancelled' if selected.cancelled_at}}</small>
     {% elif member %}<h2>{{people[member][0]}}</h2><small>Attendance history · {{term}}</small>
     {% else %}<h2>Member totals</h2><small>{{term}}</small>{% endif %}</div>
-    {% if selected %}<a class="btn secondary" href="{{url_for('meeting',event=selected.id)}}">Open event {{icon('arrow-right')}}</a>{% endif %}
+    <div class="access-actions">
+      {% if rows %}<a href="{{download}}" class="btn secondary">Export CSV</a>{% endif %}
+      {% if selected %}<a class="btn secondary" href="{{url_for('meeting',event=selected.id)}}">Open event {{icon('arrow-right')}}</a>{% endif %}
+    </div>
   </div>
   <form method="get" action="{{url_for('attendance_roster')}}" class="roster-toolbar">
     {% if selected %}<input type="hidden" name="event" value="{{selected.id}}">
@@ -61,6 +66,9 @@
       <option value="">All marks</option>{% for mark in marks if not member or mark!='Unmarked' %}
       <option {{'selected' if filters.mark==mark}}>{{mark}}</option>{% endfor %}
     </select></label>{% endif %}
+    {% if not selected and not member %}<label>Attendance warnings<select name="focus">
+      <option value="">All members</option><option value="warnings" {{'selected' if warning_only}}>With a warning</option>
+    </select></label>{% endif %}
     <label>Sort by<select name="sort">{% for key, label in sorts.items() %}
       <option value="{{key}}" {{'selected' if filters.sort==key}}>{{label}}</option>
     {% endfor %}</select></label>
@@ -71,6 +79,17 @@
     {% elif selected %}<p>Unmarked means no attendance entry has been recorded.</p>
     {% else %}<p>Recorded marks for meetings that have started this semester. Cancelled meetings are excluded.</p>{% endif %}
   </div>
+  {% if selected %}
+  <div class="roll-counts">{% for mark in marks %}<div><strong>{{totals[mark]}}</strong>{{mark}}</div>{% endfor %}</div>
+  {% if batch %}
+  <form id="batch-roll" class="roster-toolbar" action="{{url_for('mark_group',event=selected.id)}}" method="post">
+    {{token()}}
+    <p class="hint">Select unmarked members below. Existing marks and new check-ins stay in place.</p>
+    <label>Mark selected as<select name="value" required><option value="">Choose a mark</option>{% for mark in marks[:-1] %}<option>{{mark}}</option>{% endfor %}</select></label>
+    <label>Reason for the roll<input name="reason" maxlength="200" required></label>
+    <button class="btn primary">Save selected marks <span data-selected-count aria-live="polite"></span></button>
+  </form>
+  {% endif %}{% endif %}
   {% if rows %}
   <table class="roster-table" role="table" aria-label="{{'Attendance history' if member else 'Meeting roll' if selected else 'Attendance totals by member'}}">
     <thead role="rowgroup"><tr role="row">
@@ -83,11 +102,16 @@
     </tr></thead>
     <tbody role="rowgroup">{% for row in rows %}<tr role="row">
       {% if selected %}
-      <th role="rowheader" scope="row"><a class="textlink" href="{{url_for('attendance_roster',member=row.id,term=term)}}">{{row.name}}</a>{% if scoped and not row.required %}<br><small>Outside assigned roster</small>{% endif %}</th>
+      <th role="rowheader" scope="row">
+      {% if batch and row.mark=='Unmarked' %}<label class="check-line"><input type="checkbox" name="person" form="batch-roll" value="{{row.id}}">{{row.name}}</label>
+      {% else %}<a class="textlink" href="{{url_for('attendance_roster',member=row.id,term=term)}}">{{row.name}}</a>{% endif %}
+      {% if row.id in people and not selected.cancelled_at %}<a class="update-mark" href="{{url_for('meeting',event=selected.id,mark=row.id,_anchor='manual-mark')}}">{{'Record mark' if row.mark=='Unmarked' else 'Correct mark'}}</a>{% endif %}
+      {% if scoped and not row.required %}<br><small>Outside assigned roster</small>{% endif %}</th>
       {% elif member %}
       <th role="rowheader" scope="row"><a class="textlink" href="{{url_for('attendance_roster',event=row.event)}}">{{row.title}}</a><br><small>{{row.starts|date('%b %-d, %Y')}}</small></th>
       {% else %}
-      <th role="rowheader" scope="row"><a class="textlink" href="{{url_for('attendance_roster',member=row.id,term=term)}}">{{row.name}}</a></th>
+      <th role="rowheader" scope="row"><a class="textlink" href="{{url_for('attendance_roster',member=row.id,term=term)}}">{{row.name}}</a>
+      {% if row.level %}<br>{{status(row.level,true)}}{% endif %}</th>
       {% endif %}
       {% if member or selected %}
         <td role="cell"><span class="cell-label" aria-hidden="true">Mark</span>{{status(row.mark,row.mark in ('Absent','Late'))}}</td>
@@ -101,4 +125,17 @@
   {% else %}<p class="empty">{{'No required members or attendance entries for this meeting.' if scoped and not filters.q and not filters.mark else 'No matching attendance records.'}}</p>{% endif %}
 </section>
 </div>
+{% if batch %}
+<script nonce="{{g.script_nonce}}">
+const group = document.getElementById("batch-roll");
+const checkboxes = [...document.querySelectorAll('input[form="batch-roll"]')];
+function updateCount() {
+  const count = checkboxes.filter(box => box.checked).length;
+  group.querySelector("button").disabled = count === 0;
+  group.querySelector("[data-selected-count]").textContent = "(" + count + ")";
+}
+checkboxes.forEach(box => box.addEventListener("change",updateCount));
+updateCount();
+</script>
+{% endif %}
 {% endblock %}

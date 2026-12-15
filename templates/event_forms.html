@@ -1,0 +1,58 @@
+{% from 'components.html' import icon, token with context %}
+{% from 'attendance_classification.html' import classification_fields with context %}
+
+{% macro event_form(event=none) %}
+<details class="panel editor" id="{{'edit-event' if event else 'publish'}}">
+  <summary>{{ icon('calendar-plus') }}{{'Edit this event' if event else 'Publish a meeting'}}{{icon('chevron-down')}}</summary>
+  <form method="post" action="{{url_for('edit_meeting',event=event.id) if event else url_for('publish')}}" class="schedule-form">
+    {{token()}}
+    {% if event %}<input type="hidden" name="revision" value="{{event.revision}}">
+    <p class="hint">Changes apply to this date only. Moving the start time asks members to confirm again. Existing excuse requests keep their original deadlines.</p>
+    {% else %}<input type="hidden" name="publish_key" value="{{form_key()}}">{% endif %}
+    <label>Meeting name<input name="title" maxlength="100" required value="{{event.title if event else ''}}"></label>
+    <label>Location<input name="place" maxlength="100" required value="{{event.place if event else ''}}"></label>
+    <div class="form-pair">
+      <label>Start time (Eastern)<input type="datetime-local" name="starts" value="{{event.starts if event else (selected_day or today).isoformat() ~ 'T19:00'}}" required></label>
+      <label>Duration in minutes<input type="number" name="duration" value="{{event.duration_minutes if event else 60}}" min="5" max="1440" required></label>
+    </div>
+    <label>Details (optional)<textarea rows="3" name="details" maxlength="1600" placeholder="What to bring, where to meet or how to prepare">{{event.details if event else ''}}</textarea></label>
+    {% if event %}
+    <label>Reason for the change<input name="reason" maxlength="200" required><small>Members will see this with the event.</small></label>
+    <button class="btn primary">Save changes</button>
+    {% else %}
+    <div class="form-pair repeat-fields">
+      <label>Repeat<select name="frequency"><option value="once">Once</option><option value="weekly">Every week</option><option value="fortnightly">Every two weeks</option></select></label>
+      <label class="series-field">Total meetings<input name="count" type="number" value="4" min="2" max="18"></label>
+      <p class="hint series-field">Each date gets its own RSVP and attendance roll. A change to one meeting leaves the other dates in place.</p>
+    </div>
+    {{classification_fields(people)}}
+    <button class="btn primary">Publish meeting</button>
+    {% endif %}
+  </form>
+</details>
+{% endmacro %}
+
+{% macro schedule_history(event, history) %}
+{% if history %}
+<section class="panel changes-panel">
+  <div class="panelhead"><h2>Event updated</h2><small>{{history[0].at|date('%b %-d · %-I:%M %p')}} ET</small></div>
+  {% for record in history %}
+    {% set next=history[loop.index0-1] if loop.index0 else event %}
+    {% if loop.index==2 %}<details class="editor"><summary>Earlier changes {{icon('chevron-down')}}</summary>{% endif %}
+    <div class="bodycopy">
+      <strong>{{record.reason}}</strong>
+      {% if record.starts!=next.starts %}<p>Moved from {{record.starts|date('%b %-d, %Y at %-I:%M %p')}} ET to {{next.starts|date('%b %-d, %Y at %-I:%M %p')}} ET.</p>{% endif %}
+      {% if record.place!=next.place %}<p>Location changed from {{record.place}} to {{next.place}}.</p>{% endif %}
+      {% if record.title!=next.title %}<p>Previously listed as {{record.title}}.</p>{% endif %}
+      {% if record.duration_minutes!=next.duration_minutes %}<p>Duration changed to {{next.duration_minutes}} minutes.</p>{% endif %}
+      {% if record.attendance_category!=next.attendance_category or record.scope_changed %}<p>Attendance requirements changed.</p>{% endif %}
+      {% if record.academic_term!=next.academic_term %}<p>Attendance moved to {{next.academic_term}}.</p>{% endif %}
+      {% if record.excuse_event_type!=next.excuse_event_type %}<p>The notice period for excuses changed.</p>{% endif %}
+      {% if record.details!=next.details %}<p>Event details revised.</p>{% endif %}
+      <small>{{people[record.actor][0]}} · {{record.at|date('%b %-d · %-I:%M %p')}} ET</small>
+    </div>
+    {% if loop.last and loop.index>1 %}</details>{% endif %}
+  {% endfor %}
+</section>
+{% endif %}
+{% endmacro %}

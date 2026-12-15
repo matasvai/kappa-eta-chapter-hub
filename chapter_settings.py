@@ -137,7 +137,7 @@ def theme_context(values):
 def register_settings(app, db):
 
     def preference():
-        if not g.get("person"):
+        if not g.get("person") or request.endpoint == "qr_arrivals":
             return (DEFAULT, None, None)
         row = (
             db()

@@ -117,9 +117,20 @@ def test_bundle_contains_no_hosted_authentication_modules():
         "app.py",
         "chapter_access.py",
         "hub_db.py",
+        "hosted_calendar.py",
+        "hosted_links.py",
+        "chapter_imports.py",
         "manage.py",
     }
-    assert not set(TEMPLATES) & {"activate", "access", "login"}
+    assert not set(TEMPLATES) & {
+        "activate",
+        "access",
+        "login",
+        "subscription",
+        "import_roster",
+    }
+    assert "calendar_feeds" not in workspace_schema()
+    assert "chapter_links" not in workspace_schema()
     assert "password_hash" not in workspace_schema()
 
 
@@ -127,3 +138,16 @@ def test_bundle_contains_no_hosted_authentication_modules():
 def test_without_a_name_cannot_start(name):
     with pytest.raises(ValueError):
         visitor(name)
+
+
+def test_budget_stays_unconfigured_in_temporary_workspace():
+    guest = visitor()
+    for profile in ["treasurer", "president", "member"]:
+        view = guest.get("/budget", headers=as_person(profile)).text
+        assert "Coming soon" in view
+        assert "Set the chapter link" not in view
+        assert "https://portal.ato.org/" in view
+        assert (
+            guest.post("/settings/moneyminder", headers=as_person(profile)).status_code
+            == 404
+        )

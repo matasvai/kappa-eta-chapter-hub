@@ -1,14 +1,45 @@
 {% extends 'base.html' %}
+{% from 'components.html' import token, icon, status with context %}
 {% block content %}
-<div class="titlebar"><h1>Budget / reimbursements</h1></div>
-<section class="panel">
-  <div class="panelhead"><h2>MoneyMinder</h2></div>
-  <div class="bodycopy">
-    {% if config.MONEYMINDER_URL %}
-    <a class="btn primary" href="{{config.MONEYMINDER_URL}}" target="_top" rel="noreferrer">Open MoneyMinder {{icon('arrow-up-right')}}</a>
-    {% else %}
-    <p>The chapter plans to use MoneyMinder for its budget and reimbursements. The link will appear here once the chapter account is ready.</p>
+{% set link=budget_link.url if budget_link else none %}
+<div class="titlebar"><div><div class="eyebrow"><i class="rule"></i>Chapter finances</div><h1>Budget / reimbursements</h1></div></div>
+<div class="columns">
+  <section class="panel">
+    <div class="panelhead"><h2>MoneyMinder</h2>{{status('Available' if link else 'Coming soon')}}</div>
+    <div class="bodycopy">
+      {% if link %}
+      <p>Use the chapter’s MoneyMinder link for reimbursement requests. Submit receipts directly in MoneyMinder.</p>
+      <a class="btn primary" href="{{link}}" target="_blank" rel="noopener noreferrer">Open MoneyMinder {{icon('arrow-up-right')}}</a>
+      {% else %}
+      <p>The chapter plans to use MoneyMinder for its budget and reimbursements. The link will appear here once the chapter account is ready.</p>
+      <p class="hint">For a current reimbursement, contact the Treasurer.</p>
+      <a class="textlink" href="/directory?q=Treasurer">Find the Treasurer {{icon('arrow-right')}}</a>
+      {% endif %}
+    </div>
+    <a class="taskrow" href="{{config.ATO_PORTAL_URL}}" target="_blank" rel="noopener noreferrer">{{icon('clipboard-list')}}<span><strong>Dues ledger</strong><small>View your balance in the ATO Portal</small></span>{{icon('arrow-up-right')}}</a>
+  </section>
+  {% if g.admin and not g.tryout %}
+  <section class="panel" id="moneyminder-link">
+    <div class="panelhead"><h2>Set the chapter link</h2><small>Administrator</small></div>
+    <form class="bodycopy" action="/settings/moneyminder" method="post">
+      {{token()}}
+      <input type="hidden" name="revision" value="{{budget_link.revision}}">
+      <label>MoneyMinder URL<input type="url" name="url" value="{{link or ''}}" required maxlength="2048" autocomplete="off" placeholder="https://…"></label>
+      <p class="hint">Use the form intended for members. Keep administrative links and account credentials private.</p>
+      <label class="check-line"><input type="checkbox" name="confirm" value="yes" required>This link can be shared with every active chapter member.</label>
+      <button type="submit" class="btn primary" name="action" value="save">Save chapter link</button>
+    </form>
+    {% if link %}
+    <details class="editor tools">
+      <summary>Remove link {{icon('chevron-down')}}</summary>
+      <form method="post" action="/settings/moneyminder">
+        {{token()}}<input type="hidden" name="revision" value="{{budget_link.revision}}">
+        <input type="hidden" name="confirm" value="yes">
+        <button class="btn secondary" type="submit" name="action" value="remove">Confirm removal</button>
+      </form>
+    </details>
     {% endif %}
-  </div>
-</section>
+  </section>
+  {% endif %}
+</div>
 {% endblock %}

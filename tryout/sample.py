@@ -70,7 +70,7 @@ def seed(con, profiles):
         ],
     )
     con.executemany(
-        "insert into responses values(1,?,'Going')",
+        "insert into responses(event,person,value) values(1,?,'Going')",
         [(key,) for key in ("secretary", "president", "service", "vp")],
     )
     for event, person, mark in [

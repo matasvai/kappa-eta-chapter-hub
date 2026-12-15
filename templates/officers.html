@@ -7,7 +7,7 @@
 <div class="stack">
 <section class="panel"><div class="panelhead"><h2>{{'Chapter assignments' if g.role == 'President' else 'Your assignments'}}</h2>{{icon('clipboard-list')}}</div>
 {% for task in tasks %}
-<article class="bodycopy"><strong>{{task.title}}</strong> {{status(task.status,task.status=='Open')}}
+<article class="bodycopy" id="task-{{task.id}}"><strong>{{task.title}}</strong> {{status(task.status,task.status=='Open')}}
 <p>{{people[task.assigned][0]}} · Due {{task.due|date('%b %-d, %Y')}}{% if task.status!='Complete' and task.due < today.isoformat() %} · Overdue{% endif %}</p>
 {% if task.source_motion %}<p><a class="textlink" href="/votes#motion-{{task.source_motion}}">Chapter decision · {{task.motion_title}} {{icon('arrow-right')}}</a></p>{% endif %}
 {% if history[task.id][0].note %}<p>{{history[task.id][0].note}}</p>{% endif %}
@@ -28,10 +28,10 @@
 <div class="stack">
 <section class="panel"><div class="panelhead"><h2>Your officer tools</h2></div>
 <div class="bodycopy"><p><a class="textlink" href="/meeting-obligations">Meeting obligations {{icon('arrow-right')}}</a>{% if overdue_reports %} · {{overdue_reports}} overdue {{'report' if overdue_reports==1 else 'reports'}}{% endif %}{% if new_reports %} · {{new_reports}} awaiting receipt{% endif %}</p>
-{% if g.role == 'Secretary' %}<p><a class="textlink" href="/excuses">Excuse requests {{icon('arrow-right')}}</a> · {{count}} pending</p><p><a class="textlink" href="/calendar">Take or correct roll {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/minutes">Meeting minutes {{icon('arrow-right')}}</a></p>
-{% elif g.role == 'Social Service Officer' %}<p><a class="textlink" href="/service">Service entries {{icon('arrow-right')}}</a> · {{count}} pending</p>
+{% if g.role == 'Secretary' %}<p><a class="textlink" href="/excuses">Excuse requests {{icon('arrow-right')}}</a> · {{count}} pending</p><p><a class="textlink" href="/attendance-roster">Take or correct roll {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/minutes">Meeting minutes {{icon('arrow-right')}}</a></p>
+{% elif g.role == 'Social Service Officer' %}<p><a class="textlink" href="/service/summary">Semester service totals {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/service">Service entries {{icon('arrow-right')}}</a> · {{count}} pending</p>
 {% elif g.role == 'President' %}<p><a class="textlink" href="/calendar#publish">Publish a meeting {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/board">Chapter board {{icon('arrow-right')}}</a></p><p><a class="textlink" href="/votes">Chapter votes {{icon('arrow-right')}}</a></p>
-{% elif g.role == 'Treasurer' %}<p><a class='textlink' href='{{config.ATO_PORTAL_URL}}' target='_top' rel='noopener noreferrer'>View dues in ATO Portal {{icon('arrow-up-right')}}</a></p>
+{% elif g.role == 'Treasurer' %}<p><a class='textlink' href='{{config.ATO_PORTAL_URL}}' target='_top' rel='noopener noreferrer'>View dues in ATO Portal {{icon('arrow-up-right')}}</a></p><p><a class="textlink" href="/budget">Budget / reimbursements {{icon('arrow-right')}}</a></p>
 {% elif g.role == 'Scholarship Chair' %}<p><a class="textlink" href="{{config.SCHOLARSHIP_URL}}">Scholarship review {{icon('arrow-right')}}</a></p>
 {% elif g.role == 'Vice President' %}<p><a class="textlink" href="{{config.SCHOLARSHIP_URL}}">Points and goals {{icon('arrow-right')}}</a></p>{% endif %}
 </div></section>

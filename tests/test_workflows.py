@@ -74,7 +74,8 @@ def test_expiry_and_cancelled_meetings(chapter, monkeypatch):
     owner, secretary, member = [
         chapter.login(x) for x in ("president", "secretary", "member")
     ]
-    url = f"/meeting/{chapter.event(owner)}"
+    start = (datetime.now(EASTERN) + timedelta(days=1)).isoformat()[:16]
+    url = f"/meeting/{chapter.event(owner, starts=start)}"
     assert member.post(url + "/rsvp", value="Can't go").status_code == 302
     assert member.post(url + "/rsvp", value="Going").status_code == 302
     assert chapter.one("select value from responses")["value"] == "Going"

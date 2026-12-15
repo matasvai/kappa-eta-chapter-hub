@@ -19,7 +19,9 @@ def test_private_schema_and_no_demo_backdoors(chapter):
               has_schema_privilege('hub','create') as can_create,
               has_table_privilege('access_history','delete') as can_delete_audit,
               has_table_privilege('changes','update') as can_change_history,
-              has_table_privilege('meeting_minutes','delete') as can_delete_minutes
+              has_table_privilege('meeting_minutes','delete') as can_delete_minutes,
+              has_table_privilege('event_history','delete') as can_delete_events,
+              has_table_privilege('event_history','update') as can_rewrite_events
         """).fetchone()
         assert row == {
             "username": "hub_runtime",
@@ -27,17 +29,18 @@ def test_private_schema_and_no_demo_backdoors(chapter):
             "can_delete_audit": False,
             "can_change_history": False,
             "can_delete_minutes": False,
+            "can_delete_events": False,
+            "can_rewrite_events": False,
         }
         with pytest.raises(psycopg.errors.InsufficientPrivilege), con.transaction():
             con.execute("delete from access_history")
     summary = chapter.one("""select bool_and(rowsecurity) as protected,count(*) as tables
         from pg_tables where schemaname='hub'""")
-    assert summary["protected"] and summary["tables"] >= 29
+    assert summary["protected"] and summary["tables"] >= 34
     guest = chapter.guest()
     assert guest.get("/health").json == {"ready": True}
     for url in [
         "/",
-        "/calendar",
         "/minutes",
         "/attendance-roster",
         "/settings/access",
@@ -371,3 +374,50 @@ def test_offline_admin_tool_rejects_other_projects(chapter, tmp_path, monkeypatc
     with pytest.raises(SystemExit, match="Link creation failed"):
         manage.issue_link(missing, recovery=True, beta=True)
     assert not missing.exists()
+
+
+def test_installed_shortcuts_keep_destination_after_login(chapter):
+    from urllib.parse import urljoin
+
+    manifest = chapter.guest().get("/static/manifest.webmanifest")
+    paths = [
+        urljoin("/static/manifest.webmanifest", v["url"])
+        for v in manifest.json["shortcuts"]
+    ]
+    assert paths == ["/qr-attendance", "/calendar", "/updates"]
+    for path in paths:
+        guest = chapter.guest()
+        location = guest.get(path, 302).location
+        assert location == "/login?next=" + path
+        assert f'name="next" value="{path}"' in guest.get(location).text
+        logged_in = guest.post(
+            "/login", email="member@example.test", password=chapter.password, next=path
+        )
+        assert logged_in.location == path
+        guest.get(path)
+    guest = chapter.guest()
+    for target in [
+        "//example.test",
+        "/settings/access",
+        "/calendar?next=//example.test",
+        "/updates/../login",
+    ]:
+        assert (
+            'name="next"' not in guest.get("/login", query_string={"next": target}).text
+        )
+
+
+@pytest.mark.parametrize("who", ["member", "alumni", "admin"])
+def test_sign_out_other_sessions_is_limited_to_signed_in_person(chapter, who):
+    first, second, other = [chapter.login(x) for x in (who, who, "other")]
+    route = "/settings/sessions"
+    assert "Other sign-ins · 1" in first.get("/settings").text
+    assert first.post(route, action="end-others", csrf="bad").status_code == 403
+    second.get("/settings")
+    assert (
+        first.post(route, action="end-others", person=chapter.ids["other"]).status_code
+        == 302
+    )
+    assert "Other sign-ins" not in first.get("/settings").text
+    second.get("/settings", 302)
+    other.get("/settings")

@@ -34,8 +34,17 @@
   <div class="stack access-list">
   <section class="panel">
     <div class="panelhead"><h2>Accounts</h2><small>{{rows|length}} total</small></div>
+    <div class="bodycopy" id="account-tools">
+      <div class="form-pair">
+        <label>Find an account<input id="find-account" type="search" placeholder="Name, email or role" autocomplete="off"></label>
+        <label>Account status<select id="account-state">
+          <option value="">All statuses</option><option>Active</option><option>Invited</option><option>Needs link</option><option>Paused</option>
+        </select></label>
+      </div>
+      <span class="hint" id="found-accounts" role="status"></span>
+    </div>
     {% for row in rows %}
-    <details class="access-entry">
+    <details class="access-entry" data-state="{{'Paused' if not row.active else 'Active' if row.activated_at else 'Invited' if row.has_link else 'Needs link'}}">
       <summary>
         <span><strong>{{row.name}}</strong><small>{{row.role}}{{' · Administrator' if row.is_admin}}</small></span>
         {{status('Paused' if not row.active else 'Active' if row.activated_at else 'Invited' if row.has_link else 'Needs link',not row.activated_at or not row.active)}}
@@ -48,6 +57,7 @@
           {{token()}}<input type="hidden" name="person" value="{{row.id}}">
           {% if row.active %}
           <label>Chapter role<select name="role">{% for role in roles %}<option {{'selected' if role==row.role}}>{{role}}</option>{% endfor %}</select></label>
+          <small>Changing a role signs this person out and revokes private links. Switching to Alumni also removes their shared directory entry.</small>
           <div class="access-actions">
             <button class="btn primary" name="action" value="role">Save role</button>
             <button class="btn secondary" name="action" value="link">{{'Create reset link' if row.activated_at else 'New invite link'}}</button>
@@ -55,13 +65,25 @@
           </div>
           <details class="pause-access">
             <summary>Pause access</summary>
-            <p>This signs {{row.name}} out everywhere and hides them from the active roster. Their records stay in the chapter archive.</p>
+            <p>This signs {{row.name}} out, revokes calendar sync and removes shared contact details. Their records stay in the chapter archive.</p>
             <button class="btn secondary" name="action" value="disable">Confirm pause</button>
           </details>
           {% else %}
             <button class="btn secondary" name="action" value="enable">Restore access</button>
           {% endif %}
         </form>
+        {% if not row.activated_at and row.active %}
+        <details class="pause-access">
+          <summary>Correct this invitation</summary>
+          <form method="post" action="/settings/access">
+            {{token()}}<input type="hidden" name="person" value="{{row.id}}">
+            <label>Invited name<input name="name" maxlength="80" required value="{{row.name}}"></label>
+            <label>Invited email<input name="email" type="email" maxlength="254" required value="{{row.email}}"></label>
+            <p>Saving invalidates the original link and creates a new one.</p>
+            <button class="btn secondary" name="action" value="correct">Save and replace link</button>
+          </form>
+        </details>
+        {% endif %}
         {% else %}
         <a class="textlink" href="/settings#password">Manage your password {{icon('arrow-right')}}</a>
         {% endif %}
@@ -75,7 +97,7 @@
       <summary>Change my chapter role {{icon('chevron-down')}}</summary>
       <form method="post" action="/settings/administrator">
         {{token()}}
-        <p>Your role determines which officer tools you can use. You keep administrator access and your other devices sign out.</p>
+        <p>Your role determines which officer tools you can use. You keep administrator access. Changing your role signs out your other devices and revokes private calendar links.</p>
         <label>My chapter role<select name="role">{% for role in roles if role!='Alumni' %}<option {{'selected' if role==g.role}}>{{role}}</option>{% endfor %}</select></label>
         <input type="hidden" name="username" autocomplete="username" value="{{g.email}}">
         <label>Current password<input type="password" name="current" required autocomplete="current-password" maxlength="256"></label>
@@ -117,6 +139,7 @@
         <p class="access-note">Verify the person and their role first. Share the one-time link directly with them.</p>
       </form>
     </section>
+    <a class="taskrow panel" href="/settings/access/import">{{icon('users')}}<span><strong>Invite a roster</strong><small>Review names and emails from a spreadsheet</small></span>{{icon('arrow-right')}}</a>
     {% if changes %}
     <section class="panel">
       <div class="panelhead"><h2>Recent changes</h2></div>
@@ -128,4 +151,22 @@
     {% endif %}
   </div>
 </div>
+<script nonce="{{g.script_nonce}}">
+const accountSearch=document.getElementById("find-account");
+const stateFilter=document.getElementById("account-state");
+const entries=[...document.querySelectorAll(".access-entry")];
+function filterAccounts(){
+  let count=0;
+  const q=accountSearch.value.trim().toLowerCase();
+  for(const row of entries){
+    const content=row.querySelector("summary").textContent+" "+row.querySelector("p").textContent;
+    row.hidden=(stateFilter.value && stateFilter.value!==row.dataset.state) || !content.toLowerCase().includes(q);
+    if(!row.hidden) count++;
+  }
+  document.getElementById("found-accounts").textContent=count===entries.length?"":count+" of "+entries.length+" accounts";
+}
+accountSearch.addEventListener("input",filterAccounts);
+stateFilter.addEventListener("change",filterAccounts);
+filterAccounts();
+</script>
 {% endblock %}

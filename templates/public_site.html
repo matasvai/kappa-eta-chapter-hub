@@ -61,7 +61,7 @@
           {% for day, events in events_by_day.items() %}
             <div id="day-{{day}}">
               {% for event in events %}
-                <article class="community-entry">
+                <article class="community-entry" id="event-{{event.id}}">
                   {{datechip(event)}}
                   <div>
                     <h3>{{event.title}}</h3>

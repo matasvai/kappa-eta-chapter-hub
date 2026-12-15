@@ -18,5 +18,22 @@
       "sizes": "512x512",
       "type": "image/png"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Meeting check-in",
+      "short_name": "Check-in",
+      "url": "../qr-attendance"
+    },
+    {
+      "name": "Chapter calendar",
+      "short_name": "Calendar",
+      "url": "../calendar"
+    },
+    {
+      "name": "Chapter inbox",
+      "short_name": "Inbox",
+      "url": "../updates"
+    }
   ]
 }
